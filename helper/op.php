@@ -28,7 +28,7 @@ class helper_plugin_move_op extends Plugin
     /**
      * @var array stores the affected pages of the last operation
      */
-    protected $affectedPages = array();
+    protected $affectedPages = [];
 
     /**
      * Check if the given page can be moved to the given destination
@@ -158,18 +158,18 @@ class helper_plugin_move_op extends Plugin
             $dst_name = noNS($dst);
 
             // pass this info on to other plugins
-            $eventdata = array(
+            $eventdata = [
                 // this is for compatibility to old plugin
-                'opts'           => array(
+                'opts'           => [
                     'ns'      => $src_ns,
                     'name'    => $src_name,
                     'newns'   => $dst_ns,
                     'newname' => $dst_name,
-                ),
+                ],
                 'affected_pages' => &$affected_pages,
                 'src_id'         => $src,
                 'dst_id'         => $dst,
-            );
+            ];
 
             // give plugins the option to add their own meta files to the list of files that need to be moved
             // to the oldfiles/newfiles array or to adjust their own metadata, database, ...
@@ -263,18 +263,18 @@ class helper_plugin_move_op extends Plugin
         $dst_name = noNS($dst);
 
         // pass this info on to other plugins
-        $eventdata = array(
+        $eventdata = [
             // this is for compatibility to old plugin
-            'opts'           => array(
+            'opts'           => [
                 'ns'      => $src_ns,
                 'name'    => $src_name,
                 'newns'   => $dst_ns,
                 'newname' => $dst_name,
-            ),
+            ],
             'affected_pages' => &$affected_pages,
             'src_id'         => $src,
             'dst_id'         => $dst,
-        );
+        ];
 
         // give plugins the option to add their own meta files to the list of files that need to be moved
         // to the oldfiles/newfiles array or to adjust their own metadata, database, ...

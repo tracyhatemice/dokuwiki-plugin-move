@@ -95,13 +95,13 @@ class helper_plugin_move_handler extends Plugin
     public function handleToken($modeName, $match, $state, $pos, $originalModeName = '')
     {
         // plugin modes carry the plugin name within the mode name
-        if (strpos($modeName, 'plugin_') === 0) {
+        if (str_starts_with($modeName, 'plugin_')) {
             $pluginname = substr($modeName, strlen('plugin_'));
             return $this->plugin($match, $state, $pos, $pluginname);
         }
 
         // the modes we actually rewrite have a method of the same name
-        if ($modeName === 'internallink' || $modeName === 'media' || $modeName === 'camelcaselink') {
+        if (in_array($modeName, ['internallink', 'media', 'camelcaselink'], true)) {
             return $this->$modeName($match, $state, $pos);
         }
 
@@ -145,7 +145,7 @@ class helper_plugin_move_handler extends Plugin
         if ($type == 'page') {
             // FIXME this assumes the link pointed to :$conf['start'], though it could point to another page.
             // resolve_pageid does more, but we can't assume original pages still exist.
-            if (substr($old, -1) === ':' || $old === '') $old .= $conf['start'];
+            if (str_ends_with($old, ':') || $old === '') $old .= $conf['start'];
 
             $moves = $this->page_moves;
         } else {
@@ -174,7 +174,7 @@ class helper_plugin_move_handler extends Plugin
     protected function nsStartCheck($relold, $new, $type)
     {
         global $conf;
-        if ($type == 'page' && substr($relold, -1) == ':') {
+        if ($type == 'page' && str_ends_with($relold, ':')) {
             $len = strlen($conf['start']);
             if ($new == $conf['start']) {
                 $new = '.:';
@@ -217,7 +217,7 @@ class helper_plugin_move_handler extends Plugin
         if ($conf['useslash']) $relold = str_replace('/', ':', $relold);
 
         // check if the link was relative
-        if (strpos($relold, ':') === false || $relold[0] == '.') {
+        if (!str_contains($relold, ':') || $relold[0] == '.') {
             $wasrel = true;
         } else {
             $wasrel = false;
@@ -241,11 +241,11 @@ class helper_plugin_move_handler extends Plugin
         // we now have the non-common part and a number of uppers
         $ups       = max(count($selfpath) - $common, 0);
         $remainder = array_slice($goalpath, $common);
-        $upper     = $ups ? array_fill(0, $ups, '..:') : array();
+        $upper     = $ups ? array_fill(0, $ups, '..:') : [];
 
         // build the new relative path
-        $newrel = join(':', $upper);
-        if ($remainder) $newrel .= join(':', $remainder) . ':';
+        $newrel = implode(':', $upper);
+        if ($remainder) $newrel .= implode(':', $remainder) . ':';
         $newrel .= noNS($new);
         $newrel = str_replace('::', ':', trim($newrel, ':'));
         if ($newrel[0] != '.' && $this->ns && getNS($newrel)) $newrel = '.' . $newrel;
@@ -303,7 +303,7 @@ class helper_plugin_move_handler extends Plugin
     public function internallink($match, $state, $pos)
     {
         // Strip the opening and closing markup
-        $link = preg_replace(array('/^\[\[/', '/\]\]$/u'), '', $match);
+        $link = preg_replace(['/^\[\[/', '/\]\]$/u'], '', $match);
 
         // Split title from URL
         $link = explode('|', $link, 2);
@@ -408,7 +408,7 @@ class helper_plugin_move_handler extends Plugin
 
             if ($new_src !== $p['src']) {
                 // do a simple replace of the first match so really only the id is changed and not e.g. the alignment
-                $srcpos = strpos($match, $p['src']);
+                $srcpos = strpos($match, (string) $p['src']);
                 $srclen = strlen($p['src']);
                 return substr_replace($match, $new_src, $srcpos, $srclen);
             }
@@ -447,13 +447,12 @@ class helper_plugin_move_handler extends Plugin
         if (count($params) == 3) {
             $this->wikitext .= $params[0];
             return true;
-        } else {
-            Logger::error(
-                'Error, handler function ' . hsc($name) . ' with ' . count($params) .
-                ' parameters called which isn\'t implemented'
-            );
-            return false;
         }
+        Logger::error(
+            'Error, handler function ' . hsc($name) . ' with ' . count($params) .
+            ' parameters called which isn\'t implemented'
+        );
+        return false;
     }
 
     public function finalize()

@@ -116,7 +116,6 @@ class admin_plugin_move_main extends AdminPlugin
 
         $this->plan->setOption('autoskip', $INPUT->post->bool('autoskip'));
         $this->plan->setOption('autorewrite', $INPUT->post->bool('autorewrite'));
-
         if ($ID && $INPUT->post->has('dst')) {
             // input came from form
             $dst = trim($INPUT->post->str('dst'));
@@ -124,18 +123,15 @@ class admin_plugin_move_main extends AdminPlugin
                 msg($this->getLang('nodst'), -1);
                 return false;
             }
-
             if ($INPUT->post->str('class') === 'namespace') {
                 $src = getNS((string)$ID);
             } else {
                 $src = (string)$ID;
             }
-
             if ($dst === $src) {
                 msg(sprintf($this->getLang('notchanged'), hsc($src)), -1);
                 return false;
             }
-
             if ($INPUT->post->str('class') === 'namespace') {
                 $type = $INPUT->post->str('type');
                 if ($type === 'both') {
@@ -151,13 +147,14 @@ class admin_plugin_move_main extends AdminPlugin
             }
             $this->plan->commit();
             return true;
-        } elseif ($INPUT->post->has('json')) {
+        }
+
+        if ($INPUT->post->has('json')) {
             // input came via JSON from tree manager
             $data = json_decode($INPUT->post->str('json'), true);
             if (!is_array($data)) {
                 return false;
             }
-
             foreach ($data as $entry) {
                 if (!is_array($entry)) {
                     continue;
@@ -181,7 +178,6 @@ class admin_plugin_move_main extends AdminPlugin
                     }
                 }
             }
-
             $this->plan->commit();
             return true;
         }

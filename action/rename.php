@@ -270,7 +270,7 @@ class action_plugin_move_rename extends ActionPlugin
         global $USERINFO;
         global $INPUT;
 
-        if (!($ACT === 'show' || empty($ACT))) {
+        if ($ACT !== 'show' && !empty($ACT)) {
             return false;
         }
         if (!page_exists($id)) {
