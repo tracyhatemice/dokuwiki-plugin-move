@@ -570,7 +570,7 @@ EOT;
     }
 
     /**
-     * @covers helper_plugin_move_handler::_nsStartCheck
+     * @covers helper_plugin_move_handler::nsStartCheck
      * @group slow
      */
     function test_move_to_thisns_start(){

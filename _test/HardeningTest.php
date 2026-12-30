@@ -129,7 +129,7 @@ class HardeningTest extends DokuWikiTest
             // build_log_line() on failure with empty $MSG must not emit undefined array key -1
             $MSG = [];
             $runLog = $this->capturePhpErrors(
-                static fn() => $plan->build_log_line('P', 'ns:src', 'ns:dst', false)
+                static fn() => $plan->buildLogLine('P', 'ns:src', 'ns:dst', false)
             );
             $this->assertSame([], $runLog['errors']);
             $this->assertStringContainsString("\tfailed\t", $runLog['result']);
@@ -277,7 +277,7 @@ class HardeningTest extends DokuWikiTest
         $USERINFO = ['name' => 'Alice', 'mail' => 'alice@example.com', 'grps' => ['user']];
         $INFO = ['id' => 'move_csrf:src'];
         $JSINFO = [];
-        $rename->handle_init();
+        $rename->handleInit();
         $this->assertTrue($JSINFO['move_renameokay']);
         $this->assertSame(getSecurityToken(), $JSINFO['move_sectok'] ?? null);
 
@@ -288,7 +288,7 @@ class HardeningTest extends DokuWikiTest
         $INPUT->set('sectok', getSecurityToken());
         $call = 'plugin_move_rename';
         ob_start();
-        $rename->handle_ajax(new Event('AJAX_CALL_UNKNOWN', $call));
+        $rename->handleAjax(new Event('AJAX_CALL_UNKNOWN', $call));
         $outGet = json_decode((string)ob_get_clean(), true);
         $this->assertIsString($outGet['error'] ?? null);
         $this->assertTrue(page_exists('move_csrf:src'));
@@ -300,7 +300,7 @@ class HardeningTest extends DokuWikiTest
         $INPUT->post->set('newid', 'move_csrf:dst');
         $INPUT->post->set('sectok', 'bad-token');
         ob_start();
-        $rename->handle_ajax(new Event('AJAX_CALL_UNKNOWN', $call));
+        $rename->handleAjax(new Event('AJAX_CALL_UNKNOWN', $call));
         $outBad = json_decode((string)ob_get_clean(), true);
         $this->assertIsString($outBad['error'] ?? null);
         $this->assertTrue(page_exists('move_csrf:src'));
@@ -337,7 +337,7 @@ class HardeningTest extends DokuWikiTest
         $INPUT->post->set('media', 0);
         $INPUT->post->set('sectok', getSecurityToken());
         ob_start();
-        $rename->handle_ajax(new Event('AJAX_CALL_UNKNOWN', $call));
+        $rename->handleAjax(new Event('AJAX_CALL_UNKNOWN', $call));
         $outFailed = json_decode((string)ob_get_clean(), true);
         $this->assertIsString($outFailed['error'] ?? null);
         $this->assertStringContainsString('page is not in index', $outFailed['error']);
@@ -387,7 +387,7 @@ class HardeningTest extends DokuWikiTest
         $callP = 'plugin_move_progress';
         $runP = $this->capturePhpErrors(static function () use ($progress, $callP): void {
             $c = $callP;
-            $progress->handle_ajax(new Event('AJAX_CALL_UNKNOWN', $c));
+            $progress->handleAjax(new Event('AJAX_CALL_UNKNOWN', $c));
         });
         $this->assertSame([], $runP['errors']);
         $this->assertTrue($progress->denied);
@@ -395,7 +395,7 @@ class HardeningTest extends DokuWikiTest
         $callT = 'plugin_move_tree';
         $runT = $this->capturePhpErrors(static function () use ($tree, $callT): void {
             $c = $callT;
-            $tree->handle_ajax_call(new Event('AJAX_CALL_UNKNOWN', $c), null);
+            $tree->handleAjaxCall(new Event('AJAX_CALL_UNKNOWN', $c), null);
         });
         $this->assertSame([], $runT['errors']);
         $this->assertTrue($tree->denied);
@@ -407,7 +407,7 @@ class HardeningTest extends DokuWikiTest
         $INPUT->server->set('REQUEST_METHOD', 'GET');
         $progress->denied = false;
         $c = $callP;
-        $progress->handle_ajax(new Event('AJAX_CALL_UNKNOWN', $c));
+        $progress->handleAjax(new Event('AJAX_CALL_UNKNOWN', $c));
         $this->assertTrue($progress->denied);
 
         // Manager user sending POST with invalid sectok must also be denied
@@ -415,7 +415,7 @@ class HardeningTest extends DokuWikiTest
         $INPUT->post->set('sectok', 'invalid-token');
         $progress->denied = false;
         $c = $callP;
-        $progress->handle_ajax(new Event('AJAX_CALL_UNKNOWN', $c));
+        $progress->handleAjax(new Event('AJAX_CALL_UNKNOWN', $c));
         $this->assertTrue($progress->denied);
     }
 

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Move Plugin Rewriting Handler
  *
@@ -36,7 +37,8 @@ use dokuwiki\plugin\move\MoveResolver;
  *
  * @todo At least do the right thing an make this a proper Doku_Handler descendant even when we keep the wikitext
  */
-class helper_plugin_move_handler extends Plugin {
+class helper_plugin_move_handler extends Plugin
+{
     public $calls = [];
 
     /**
@@ -62,7 +64,8 @@ class helper_plugin_move_handler extends Plugin {
      * @param array  $media_moves Moves of media files that shall be considered in the form $old => $new
      * @param array  $handlers    Handlers for plugin content in the form $plugin_name => $callback
      */
-    public function init($id, $original, $page_moves, $media_moves, $handlers) {
+    public function init($id, $original, $page_moves, $media_moves, $handlers)
+    {
         $this->id          = $id;
         $this->ns          = getNS($id);
         $this->origID      = $original;
@@ -89,15 +92,16 @@ class helper_plugin_move_handler extends Plugin {
      * @param string $originalModeName The original mode name before mapHandler() remapping
      * @return bool If parsing should be continued
      */
-    public function handleToken($modeName, $match, $state, $pos, $originalModeName = '') {
+    public function handleToken($modeName, $match, $state, $pos, $originalModeName = '')
+    {
         // plugin modes carry the plugin name within the mode name
-        if(strpos($modeName, 'plugin_') === 0) {
+        if (strpos($modeName, 'plugin_') === 0) {
             $pluginname = substr($modeName, strlen('plugin_'));
             return $this->plugin($match, $state, $pos, $pluginname);
         }
 
         // the modes we actually rewrite have a method of the same name
-        if($modeName === 'internallink' || $modeName === 'media' || $modeName === 'camelcaselink') {
+        if ($modeName === 'internallink' || $modeName === 'media' || $modeName === 'camelcaselink') {
             return $this->$modeName($match, $state, $pos);
         }
 
@@ -116,7 +120,8 @@ class helper_plugin_move_handler extends Plugin {
      * @param string $name Mode name
      * @param mixed  $obj  The mode object
      */
-    public function registerModeObject($name, $obj) {
+    public function registerModeObject($name, $obj)
+    {
         // no-op, see handleToken()
     }
 
@@ -128,19 +133,19 @@ class helper_plugin_move_handler extends Plugin {
      * @throws \Exception on bad argument
      * @return string the new full qualified ID
      */
-    public function resolveMoves($old, $type) {
+    public function resolveMoves($old, $type)
+    {
         global $conf;
 
-        if($type != 'media' && $type != 'page') throw new \Exception('Not a valid type');
+        if ($type != 'media' && $type != 'page') throw new \Exception('Not a valid type');
 
         $resolver = new MoveResolver($this->origID);
         $old = $resolver->resolveId($old);
 
-        if($type == 'page') {
-            // FIXME this simply assumes that the link pointed to :$conf['start'], but it could also point to another page
-            // resolve_pageid does a lot more here, but we can't really assume this as the original pages might have been
-            // deleted already
-            if(substr($old, -1) === ':' || $old === '') $old .= $conf['start'];
+        if ($type == 'page') {
+            // FIXME this assumes the link pointed to :$conf['start'], though it could point to another page.
+            // resolve_pageid does more, but we can't assume original pages still exist.
+            if (substr($old, -1) === ':' || $old === '') $old .= $conf['start'];
 
             $moves = $this->page_moves;
         } else {
@@ -149,8 +154,8 @@ class helper_plugin_move_handler extends Plugin {
 
         $old = cleanID($old);
 
-        foreach($moves as $move) {
-            if($move[0] == $old) {
+        foreach ($moves as $move) {
+            if ($move[0] == $old) {
                 $old = $move[1];
             }
         }
@@ -166,13 +171,14 @@ class helper_plugin_move_handler extends Plugin {
      * @param $type   'media' or 'page'
      * @return string
      */
-    protected function _nsStartCheck($relold, $new, $type) {
+    protected function nsStartCheck($relold, $new, $type)
+    {
         global $conf;
-        if($type == 'page' && substr($relold, -1) == ':') {
+        if ($type == 'page' && substr($relold, -1) == ':') {
             $len = strlen($conf['start']);
-            if($new == $conf['start']) {
+            if ($new == $conf['start']) {
                 $new = '.:';
-            } else if(substr($new, -1 * ($len + 1)) == ':' . $conf['start']) {
+            } elseif (substr($new, -1 * ($len + 1)) == ':' . $conf['start']) {
                 $new = substr($new, 0, -1 * $len);
             }
         }
@@ -191,35 +197,36 @@ class helper_plugin_move_handler extends Plugin {
      * @throws \Exception on bad argument
      * @return string
      */
-    public function relativeLink($relold, $new, $type) {
+    public function relativeLink($relold, $new, $type)
+    {
         global $conf;
-        if($type != 'media' && $type != 'page') throw new \Exception('Not a valid type');
+        if ($type != 'media' && $type != 'page') throw new \Exception('Not a valid type');
 
         // first check if the old link still resolves
         $old    = $relold;
-        if($type == 'page') {
+        if ($type == 'page') {
             $resolver = new PageResolver($this->id);
         } else {
             $resolver = new MediaResolver($this->id);
         }
         $old = $resolver->resolveId($old);
-        if($old == $new) {
+        if ($old == $new) {
             return $relold; // old link still resolves, keep as is
         }
 
-        if($conf['useslash']) $relold = str_replace('/', ':', $relold);
+        if ($conf['useslash']) $relold = str_replace('/', ':', $relold);
 
         // check if the link was relative
-        if(strpos($relold, ':') === false ||$relold[0] == '.') {
+        if (strpos($relold, ':') === false || $relold[0] == '.') {
             $wasrel = true;
         } else {
             $wasrel = false;
         }
 
         // if it wasn't relative then, leave it absolute now, too
-        if(!$wasrel) {
-            if($this->ns && !getNS($new)) $new = ':' . $new;
-            $new = $this->_nsStartCheck($relold, $new, $type);
+        if (!$wasrel) {
+            if ($this->ns && !getNS($new)) $new = ':' . $new;
+            $new = $this->nsStartCheck($relold, $new, $type);
             return $new;
         }
 
@@ -227,8 +234,8 @@ class helper_plugin_move_handler extends Plugin {
         $selfpath = explode(':', $this->ns);
         $goalpath = explode(':', getNS($new));
         $min      = min(count($selfpath), count($goalpath));
-        for($common = 0; $common < $min; $common++) {
-            if($selfpath[$common] != $goalpath[$common]) break;
+        for ($common = 0; $common < $min; $common++) {
+            if ($selfpath[$common] != $goalpath[$common]) break;
         }
 
         // we now have the non-common part and a number of uppers
@@ -238,19 +245,19 @@ class helper_plugin_move_handler extends Plugin {
 
         // build the new relative path
         $newrel = join(':', $upper);
-        if($remainder) $newrel .= join(':', $remainder) . ':';
+        if ($remainder) $newrel .= join(':', $remainder) . ':';
         $newrel .= noNS($new);
         $newrel = str_replace('::', ':', trim($newrel, ':'));
-        if($newrel[0] != '.' && $this->ns && getNS($newrel)) $newrel = '.' . $newrel;
+        if ($newrel[0] != '.' && $this->ns && getNS($newrel)) $newrel = '.' . $newrel;
 
         // if the old link ended with a colon and the new one is a start page, adjust
-        $newrel = $this->_nsStartCheck($relold,$newrel,$type);
+        $newrel = $this->nsStartCheck($relold, $newrel, $type);
 
         // don't use relative paths if it is ridicoulus:
-        if(strlen($newrel) > strlen($new)) {
+        if (strlen($newrel) > strlen($new)) {
             $newrel = $new;
-            if($this->ns && !getNS($new)) $newrel = ':' . $newrel;
-            $newrel = $this->_nsStartCheck($relold,$newrel,$type);
+            if ($this->ns && !getNS($new)) $newrel = ':' . $newrel;
+            $newrel = $this->nsStartCheck($relold, $newrel, $type);
         }
 
         return $newrel;
@@ -264,16 +271,17 @@ class helper_plugin_move_handler extends Plugin {
      * @param int    $pos   The position in the input
      * @return bool If parsing should be continued
      */
-    public function camelcaselink($match, $state, $pos) {
+    public function camelcaselink($match, $state, $pos)
+    {
         $oldID = cleanID($this->origNS . ':' . $match);
         $newID = $this->resolveMoves($oldID, 'page');
         $newNS = getNS($newID);
 
-        if($oldID == $newID || $this->origNS == $newNS) {
+        if ($oldID == $newID || $this->origNS == $newNS) {
             // link is still valid as is
             $this->wikitext .= $match;
         } else {
-            if(noNS($oldID) == noNS($newID)) {
+            if (noNS($oldID) == noNS($newID)) {
                 // only namespace changed, keep CamelCase in link
                 $this->wikitext .= "[[$newNS:$match]]";
             } else {
@@ -292,18 +300,19 @@ class helper_plugin_move_handler extends Plugin {
      * @param int    $pos   The position in the input
      * @return bool If parsing should be continued
      */
-    public function internallink($match, $state, $pos) {
+    public function internallink($match, $state, $pos)
+    {
         // Strip the opening and closing markup
         $link = preg_replace(array('/^\[\[/', '/\]\]$/u'), '', $match);
 
         // Split title from URL
         $link = explode('|', $link, 2);
-        if(!isset($link[1])) {
+        if (!isset($link[1])) {
             $link[1] = null;
-        } else if(preg_match('/^\{\{[^\}]+\}\}$/', $link[1])) {
+        } elseif (preg_match('/^\{\{[^\}]+\}\}$/', $link[1])) {
             // If the title is an image, rewrite it
             $old_title = $link[1];
-            $link[1]   = $this->rewrite_media($link[1]);
+            $link[1]   = $this->rewriteMedia($link[1]);
             // do a simple replace of the first match so really only the id is changed and not e.g. the alignment
             $oldpos = strpos($match, $old_title);
             $oldlen = strlen($old_title);
@@ -313,19 +322,19 @@ class helper_plugin_move_handler extends Plugin {
 
         //decide which kind of link it is
 
-        if(preg_match('/^[a-zA-Z0-9\.]+>{1}.*$/u', $link[0])) {
+        if (preg_match('/^[a-zA-Z0-9\.]+>{1}.*$/u', $link[0])) {
             // Interwiki
             $this->wikitext .= $match;
-        } elseif(preg_match('/^\\\\\\\\[^\\\\]+?\\\\/u', $link[0])) {
+        } elseif (preg_match('/^\\\\\\\\[^\\\\]+?\\\\/u', $link[0])) {
             // Windows Share
             $this->wikitext .= $match;
-        } elseif(preg_match('#^([a-z0-9\-\.+]+?)://#i', $link[0])) {
+        } elseif (preg_match('#^([a-z0-9\-\.+]+?)://#i', $link[0])) {
             // external link (accepts all protocols)
             $this->wikitext .= $match;
-        } elseif(preg_match('<' . MailUtils::PREG_PATTERN_VALID_EMAIL . '>', $link[0])) {
+        } elseif (preg_match('<' . MailUtils::PREG_PATTERN_VALID_EMAIL . '>', $link[0])) {
             // E-Mail
             $this->wikitext .= $match;
-        } elseif(preg_match('!^#.+!', $link[0])) {
+        } elseif (preg_match('!^#.+!', $link[0])) {
             // local hash link
             $this->wikitext .= $match;
         } else {
@@ -333,14 +342,14 @@ class helper_plugin_move_handler extends Plugin {
 
             $hash  = '';
             $parts = explode('#', $id, 2);
-            if(count($parts) === 2) {
+            if (count($parts) === 2) {
                 $id   = $parts[0];
                 $hash = $parts[1];
             }
 
             $params = '';
             $parts  = explode('?', $id, 2);
-            if(count($parts) === 2) {
+            if (count($parts) === 2) {
                 $id     = $parts[0];
                 $params = $parts[1];
             }
@@ -348,24 +357,23 @@ class helper_plugin_move_handler extends Plugin {
             $new_id = $this->resolveMoves($id, 'page');
             $new_id = $this->relativeLink($id, $new_id, 'page');
 
-            if($id == $new_id) {
+            if ($id == $new_id) {
                 $this->wikitext .= $match;
             } else {
-                if($params !== '') {
+                if ($params !== '') {
                     $new_id .= '?' . $params;
                 }
 
-                if($hash !== '') {
+                if ($hash !== '') {
                     $new_id .= '#' . $hash;
                 }
 
-                if($link[1] != null) {
+                if ($link[1] != null) {
                     $new_id .= '|' . $link[1];
                 }
 
                 $this->wikitext .= '[[' . $new_id . ']]';
             }
-
         }
 
         return true;
@@ -379,8 +387,9 @@ class helper_plugin_move_handler extends Plugin {
      * @param int    $pos   The position in the input
      * @return bool If parsing should be continued
      */
-    public function media($match, $state, $pos) {
-        $this->wikitext .= $this->rewrite_media($match);
+    public function media($match, $state, $pos)
+    {
+        $this->wikitext .= $this->rewriteMedia($match);
         return true;
     }
 
@@ -390,14 +399,14 @@ class helper_plugin_move_handler extends Plugin {
      * @param string $match The text match of the media syntax
      * @return string The rewritten syntax
      */
-    protected function rewrite_media($match) {
+    protected function rewriteMedia($match)
+    {
         $p = Media::parseMedia($match);
-        if($p['type'] == 'internalmedia') { // else: external media
-
+        if ($p['type'] == 'internalmedia') { // else: external media
             $new_src = $this->resolveMoves($p['src'], 'media');
             $new_src = $this->relativeLink($p['src'], $new_src, 'media');
 
-            if($new_src !== $p['src']) {
+            if ($new_src !== $p['src']) {
                 // do a simple replace of the first match so really only the id is changed and not e.g. the alignment
                 $srcpos = strpos($match, $p['src']);
                 $srclen = strlen($p['src']);
@@ -416,8 +425,9 @@ class helper_plugin_move_handler extends Plugin {
      * @param string $pluginname The name of the plugin
      * @return bool If parsing should be continued
      */
-    public function plugin($match, $state, $pos, $pluginname) {
-        if(isset($this->handlers[$pluginname])) {
+    public function plugin($match, $state, $pos, $pluginname)
+    {
+        if (isset($this->handlers[$pluginname])) {
             $this->wikitext .= call_user_func($this->handlers[$pluginname], $match, $state, $pos, $pluginname, $this);
         } else {
             $this->wikitext .= $match;
@@ -432,8 +442,9 @@ class helper_plugin_move_handler extends Plugin {
      * @param array  $params Original parameters
      * @return bool If parsing should be continue
      */
-    public function __call($name, $params) {
-        if(count($params) == 3) {
+    public function __call($name, $params)
+    {
+        if (count($params) == 3) {
             $this->wikitext .= $params[0];
             return true;
         } else {
@@ -445,7 +456,8 @@ class helper_plugin_move_handler extends Plugin {
         }
     }
 
-    public function finalize() {
+    public function finalize()
+    {
         // remove padding that is added by the parser in parse()
         $this->wikitext = substr($this->wikitext, 1, -1);
     }

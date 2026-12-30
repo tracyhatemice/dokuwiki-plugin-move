@@ -24,10 +24,10 @@ class helper_plugin_move_plan_mock extends helper_plugin_move_plan {
         $this->MoveOperator = $newMoveOPerator;
     }
 
-    public function build_log_line($type, $from, $to, $success) {
+    public function buildLogLine($type, $from, $to, $success) {
         $logEntry = array($type,$from,$to,$success);
         array_push($this->moveLog,$logEntry);
-        return parent::build_log_line($type, $from, $to, $success);
+        return parent::buildLogLine($type, $from, $to, $success);
     }
 
 

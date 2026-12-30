@@ -20,16 +20,16 @@ class action_plugin_move_rename extends ActionPlugin
      */
     public function register(EventHandler $controller)
     {
-        $controller->register_hook('DOKUWIKI_STARTED', 'AFTER', $this, 'handle_init');
+        $controller->register_hook('DOKUWIKI_STARTED', 'AFTER', $this, 'handleInit');
         $controller->register_hook('MENU_ITEMS_ASSEMBLY', 'AFTER', $this, 'addsvgbutton', []);
-        $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handle_ajax');
+        $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handleAjax');
         $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handleAjaxMediaManager');
     }
 
     /**
      * Set JavaScript info if renaming of current page is possible
      */
-    public function handle_init()
+    public function handleInit()
     {
         global $JSINFO;
         global $INFO;
@@ -83,7 +83,7 @@ class action_plugin_move_rename extends ActionPlugin
      *
      * @param Event $event
      */
-    public function handle_ajax(Event $event)
+    public function handleAjax(Event $event)
     {
         if ($event->data !== 'plugin_move_rename') {
             return;

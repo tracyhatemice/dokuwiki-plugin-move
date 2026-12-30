@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Move Plugin File Mover
  *
@@ -6,8 +7,8 @@
  * @author     Michael Hamann <michael@content-space.de>
  * @author     Andreas Gohr <gohr@cosmocode.de>
  */
-// must be run within Dokuwiki
-if(!defined('DOKU_INC')) die();
+
+use dokuwiki\Extension\Plugin;
 
 /**
  * Class helper_plugin_move_file
@@ -15,10 +16,8 @@ if(!defined('DOKU_INC')) die();
  * This helps with moving files from one folder to another. It simply matches files and moves them
  * arround. No fancy rewriting happens here.
  */
-use dokuwiki\Extension\Plugin;
-
-class helper_plugin_move_file extends Plugin {
-
+class helper_plugin_move_file extends Plugin
+{
     /**
      * Move the meta files of a page
      *
@@ -28,7 +27,8 @@ class helper_plugin_move_file extends Plugin {
      * @param string $dst_name The basename after the move (empty for namespace moves)
      * @return bool If the meta files were moved successfully
      */
-    public function movePageMeta($src_ns, $src_name, $dst_ns, $dst_name) {
+    public function movePageMeta($src_ns, $src_name, $dst_ns, $dst_name)
+    {
         global $conf;
 
         $regex = '\.[^.]+';
@@ -44,7 +44,8 @@ class helper_plugin_move_file extends Plugin {
      * @param string $dst_name The basename after the move (empty for namespace moves)
      * @return bool If the attic files were moved successfully
      */
-    public function movePageAttic($src_ns, $src_name, $dst_ns, $dst_name) {
+    public function movePageAttic($src_ns, $src_name, $dst_ns, $dst_name)
+    {
         global $conf;
 
         $regex = '\.\d+\.txt(?:\.gz|\.bz2)?';
@@ -60,7 +61,8 @@ class helper_plugin_move_file extends Plugin {
      * @param string $dst_name The basename after the move (empty for namespace moves)
      * @return bool If the meta files were moved successfully
      */
-    public function moveMediaMeta($src_ns, $src_name, $dst_ns, $dst_name) {
+    public function moveMediaMeta($src_ns, $src_name, $dst_ns, $dst_name)
+    {
         global $conf;
 
         $regex = '\.[^.]+';
@@ -76,17 +78,18 @@ class helper_plugin_move_file extends Plugin {
      * @param string $dst_name The basename after the move (empty for namespace moves)
      * @return bool If the attic files were moved successfully
      */
-    public function moveMediaAttic($src_ns, $src_name, $dst_ns, $dst_name) {
+    public function moveMediaAttic($src_ns, $src_name, $dst_ns, $dst_name)
+    {
         global $conf;
 
         $ext = mimetype($src_name);
-        if($ext[0] !== false) {
+        if ($ext[0] !== false) {
             $name = substr($src_name, 0, -1 * strlen($ext[0]) - 1);
         } else {
             $name = $src_name;
         }
         $newext = mimetype($dst_name);
-        if($newext[0] !== false) {
+        if ($newext[0] !== false) {
             $newname = substr($dst_name, 0, -1 * strlen($newext[0]) - 1);
         } else {
             $newname = $dst_name;
@@ -103,7 +106,8 @@ class helper_plugin_move_file extends Plugin {
      * @param string $dst_ns
      * @return bool
      */
-    public function moveNamespaceSubscription($src_ns, $dst_ns){
+    public function moveNamespaceSubscription($src_ns, $dst_ns)
+    {
         global $conf;
 
         $regex = '\.mlist';
@@ -121,30 +125,33 @@ class helper_plugin_move_file extends Plugin {
      * @param string $extregex Regular expression for matching the extension of the file that shall be moved
      * @return bool If the files were moved successfully
      */
-    protected function execute($dir, $src_ns, $src_name, $dst_ns, $dst_name, $extregex) {
+    protected function execute($dir, $src_ns, $src_name, $dst_ns, $dst_name, $extregex)
+    {
         $old_path = $dir;
-        if($src_ns != '') $old_path .= '/' . utf8_encodeFN(str_replace(':', '/', $src_ns));
+        if ($src_ns != '') $old_path .= '/' . utf8_encodeFN(str_replace(':', '/', $src_ns));
         $new_path = $dir;
-        if($dst_ns != '') $new_path .= '/' . utf8_encodeFN(str_replace(':', '/', $dst_ns));
+        if ($dst_ns != '') $new_path .= '/' . utf8_encodeFN(str_replace(':', '/', $dst_ns));
         $regex = '/^' . preg_quote(utf8_encodeFN($src_name), '/') . '(' . $extregex . ')$/u';
 
-        if(!is_dir($old_path)) return true; // no media files found
+        if (!is_dir($old_path)) return true; // no media files found
 
         $dh = @opendir($old_path);
-        if($dh) {
+        if ($dh) {
             try {
-                while(($file = readdir($dh)) !== false) {
-                    if($file == '.' || $file == '..') continue;
+                while (($file = readdir($dh)) !== false) {
+                    if ($file == '.' || $file == '..') continue;
                     $match = array();
-                    if(is_file($old_path . '/' . $file) && preg_match($regex, $file, $match)) {
-                        if(!is_dir($new_path)) {
-                            if(!io_mkdir_p($new_path)) {
+                    if (is_file($old_path . '/' . $file) && preg_match($regex, $file, $match)) {
+                        if (!is_dir($new_path)) {
+                            if (!io_mkdir_p($new_path)) {
                                 msg('Creating directory ' . hsc($new_path) . ' failed.', -1);
                                 return false;
                             }
                         }
-                        if(!io_rename($old_path . '/' . $file, $new_path . '/' . utf8_encodeFN($dst_name . $match[1]))) {
-                            msg('Moving ' . hsc($old_path . '/' . $file) . ' to ' . hsc($new_path . '/' . utf8_encodeFN($dst_name . $match[1])) . ' failed.', -1);
+                        $srcFile = $old_path . '/' . $file;
+                        $dstFile = $new_path . '/' . utf8_encodeFN($dst_name . $match[1]);
+                        if (!io_rename($srcFile, $dstFile)) {
+                            msg('Moving ' . hsc($srcFile) . ' to ' . hsc($dstFile) . ' failed.', -1);
                             return false;
                         }
                     }

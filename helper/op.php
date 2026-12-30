@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Move Plugin Operation Execution
  *
@@ -7,8 +8,6 @@
  * @author     Gary Owen <gary@isection.co.uk>
  * @author     Andreas Gohr <gohr@cosmocode.de>
  */
-// must be run within Dokuwiki
-if(!defined('DOKU_INC')) die();
 
 use dokuwiki\Extension\Event;
 use dokuwiki\Extension\Plugin;
@@ -19,8 +18,8 @@ use dokuwiki\Search\Index\TupleOps;
 use dokuwiki\Search\Indexer;
 use dokuwiki\Search\MetadataSearch;
 
-class helper_plugin_move_op extends Plugin {
-
+class helper_plugin_move_op extends Plugin
+{
     /**
      * @var string symbol to make move operations easily recognizable in change log
      */
@@ -38,13 +37,14 @@ class helper_plugin_move_op extends Plugin {
      * @param $dst
      * @return bool
      */
-    public function checkPage($src, $dst) {
+    public function checkPage($src, $dst)
+    {
         // Check we have rights to move this document
-        if(!page_exists($src)) {
+        if (!page_exists($src)) {
             msg(sprintf($this->getLang('notexist'), $src), -1);
             return false;
         }
-        if(auth_quickaclcheck($src) < AUTH_EDIT) {
+        if (auth_quickaclcheck($src) < AUTH_EDIT) {
             msg(sprintf($this->getLang('norights'), $src), -1);
             return false;
         }
@@ -53,25 +53,25 @@ class helper_plugin_move_op extends Plugin {
         // checklock checks if the page lock hasn't expired and the page hasn't been locked by another user
         // the file exists check checks if the page is reported unlocked if a lock exists which means that
         // the page is locked by the current user
-        if(checklock($src) !== false || @file_exists(wikiLockFN($src))) {
+        if (checklock($src) !== false || @file_exists(wikiLockFN($src))) {
             msg(sprintf($this->getLang('filelocked'), $src), -1);
             return false;
         }
 
         // Has the document name and/or namespace changed?
-        if($src == $dst) {
+        if ($src == $dst) {
             msg(sprintf($this->getLang('notchanged'), $src), -1);
             return false;
         }
 
         // Check the page does not already exist
-        if(page_exists($dst)) {
+        if (page_exists($dst)) {
             msg(sprintf($this->getLang('exists'), $src, $dst), -1);
             return false;
         }
 
         // Check if the current user can create the new page
-        if(auth_quickaclcheck($dst) < AUTH_CREATE) {
+        if (auth_quickaclcheck($dst) < AUTH_CREATE) {
             msg(sprintf($this->getLang('notargetperms'), $dst), -1);
             return false;
         }
@@ -86,31 +86,32 @@ class helper_plugin_move_op extends Plugin {
      * @param $dst
      * @return bool
      */
-    public function checkMedia($src, $dst) {
+    public function checkMedia($src, $dst)
+    {
         // Check we have rights to move this document
-        if(!file_exists(mediaFN($src))) {
+        if (!file_exists(mediaFN($src))) {
             msg(sprintf($this->getLang('medianotexist'), $src), -1);
             return false;
         }
-        if(auth_quickaclcheck($src) < AUTH_DELETE) {
+        if (auth_quickaclcheck($src) < AUTH_DELETE) {
             msg(sprintf($this->getLang('nomediarights'), $src), -1);
             return false;
         }
 
         // Has the document name and/or namespace changed?
-        if($src == $dst) {
+        if ($src == $dst) {
             msg(sprintf($this->getLang('medianotchanged'), $src), -1);
             return false;
         }
 
         // Check the page does not already exist
-        if(@file_exists(mediaFN($dst))) {
+        if (@file_exists(mediaFN($dst))) {
             msg(sprintf($this->getLang('mediaexists'), $src, $dst), -1);
             return false;
         }
 
         // Check if the current user can create the new page
-        if(auth_quickaclcheck($dst) < AUTH_UPLOAD) {
+        if (auth_quickaclcheck($dst) < AUTH_UPLOAD) {
             msg(sprintf($this->getLang('nomediatargetperms'), $dst), -1);
             return false;
         }
@@ -131,8 +132,9 @@ class helper_plugin_move_op extends Plugin {
      * @param string $dst new ID
      * @return bool
      */
-    public function movePage($src, $dst) {
-        if(!$this->checkPage($src, $dst)) return false;
+    public function movePage($src, $dst)
+    {
+        if (!$this->checkPage($src, $dst)) return false;
 
         // lock rewrites (always released in finally)
         helper_plugin_move_rewrite::addLock();
@@ -146,7 +148,8 @@ class helper_plugin_move_op extends Plugin {
             // MetadataSearch::backlinks() is not used here, as it does hidden page and ACL checks
             // but we really need all pages referencing $src
             $affected_pages = (new MetadataSearch())->lookupKey('relation_references', $src);
-            $affected_pages[] = $dst; // the current page is always affected, because all relative links may have changed
+            // the current page is always affected, because all relative links may have changed
+            $affected_pages[] = $dst;
             $affected_pages = array_unique($affected_pages);
 
             $src_ns   = getNS($src);
@@ -172,28 +175,29 @@ class helper_plugin_move_op extends Plugin {
             // to the oldfiles/newfiles array or to adjust their own metadata, database, ...
             // and to add other pages to the affected pages
             $event = new Event('PLUGIN_MOVE_PAGE_RENAME', $eventdata);
-            if($event->advise_before()) {
+            if ($event->advise_before()) {
                 lock($src);
                 try {
                     /** @var helper_plugin_move_file $FileMover */
                     $FileMover = plugin_load('helper', 'move_file');
 
                     // Move the Subscriptions & Indexes
-                    if(($idx_msg = $this->renameIndexedPage($src, $dst)) !== true
+                    if (
+                        ($idx_msg = $this->renameIndexedPage($src, $dst)) !== true
                         || ($idx_msg = $this->renameMetaValue('relation_references', $src, $dst)) !== true
                     ) {
                         msg(sprintf($this->getLang('indexerror'), $idx_msg), -1);
                         return false;
                     }
-                    if(!$FileMover->movePageMeta($src_ns, $src_name, $dst_ns, $dst_name)) {
+                    if (!$FileMover->movePageMeta($src_ns, $src_name, $dst_ns, $dst_name)) {
                         msg(sprintf($this->getLang('metamoveerror'), $src), -1);
                         return false;
                     }
 
                     // prepare the summary for the changelog entry
-                    if($src_ns == $dst_ns) {
+                    if ($src_ns == $dst_ns) {
                         $lang_key = 'renamed';
-                    } elseif($src_name == $dst_name) {
+                    } elseif ($src_name == $dst_name) {
                         $lang_key = 'moved';
                     } else {
                         $lang_key = 'move_rename';
@@ -202,25 +206,25 @@ class helper_plugin_move_op extends Plugin {
 
                     // Wait a second when the page has just been rewritten
                     $oldRev = filemtime(wikiFN($src));
-                    if($oldRev == time()) sleep(1);
+                    if ($oldRev == time()) sleep(1);
 
                     // Save the updated document in its new location
                     $text = rawWiki($src);
                     saveWikiText($dst, $text, $summary);
 
                     // Delete the original file
-                    if(@file_exists(wikiFN($dst))) {
+                    if (@file_exists(wikiFN($dst))) {
                         saveWikiText($src, '', $summary);
                     }
 
                     // Move the old revisions
-                    if(!$FileMover->movePageAttic($src_ns, $src_name, $dst_ns, $dst_name)) {
+                    if (!$FileMover->movePageAttic($src_ns, $src_name, $dst_ns, $dst_name)) {
                         // it's too late to stop the move, so just display a message.
                         msg(sprintf($this->getLang('atticmoveerror'), $src), -1);
                     }
 
                     // Add meta data to all affected pages, so links get updated later
-                    foreach($affected_pages as $id) {
+                    foreach ($affected_pages as $id) {
                         $Rewriter->setMoveMeta($id, $src, $dst, 'pages');
                     }
                 } finally {
@@ -246,8 +250,9 @@ class helper_plugin_move_op extends Plugin {
      * @param string $dst new ID
      * @return bool true if the move was successfully executed
      */
-    public function moveMedia($src, $dst) {
-        if(!$this->checkMedia($src, $dst)) return false;
+    public function moveMedia($src, $dst)
+    {
+        if (!$this->checkMedia($src, $dst)) return false;
 
         // get all pages using this media
         $affected_pages = (new MetadataSearch())->lookupKey('relation_media', $src);
@@ -275,18 +280,18 @@ class helper_plugin_move_op extends Plugin {
         // to the oldfiles/newfiles array or to adjust their own metadata, database, ...
         // and to add other pages to the affected pages
         $event = new Event('PLUGIN_MOVE_MEDIA_RENAME', $eventdata);
-        if($event->advise_before()) {
+        if ($event->advise_before()) {
             /** @var helper_plugin_move_file $FileMover */
             $FileMover = plugin_load('helper', 'move_file');
             /** @var helper_plugin_move_rewrite $Rewriter */
             $Rewriter = plugin_load('helper', 'move_rewrite');
 
             // Move the Subscriptions & Indexes
-            if(($idx_msg = $this->renameMetaValue('relation_media', $src, $dst)) !== true) {
+            if (($idx_msg = $this->renameMetaValue('relation_media', $src, $dst)) !== true) {
                 msg(sprintf($this->getLang('indexerror'), $idx_msg), -1);
                 return false;
             }
-            if(!$FileMover->moveMediaMeta($src_ns, $src_name, $dst_ns, $dst_name)) {
+            if (!$FileMover->moveMediaMeta($src_ns, $src_name, $dst_ns, $dst_name)) {
                 msg(sprintf($this->getLang('mediametamoveerror'), $src), -1);
                 return false;
             }
@@ -295,7 +300,7 @@ class helper_plugin_move_op extends Plugin {
             io_createNamespace($dst, 'media');
 
             // move it FIXME this does not create a changelog entry!
-            if(!io_rename(mediaFN($src), mediaFN($dst))) {
+            if (!io_rename(mediaFN($src), mediaFN($dst))) {
                 msg(sprintf($this->getLang('mediamoveerror'), $src), -1);
                 return false;
             }
@@ -304,13 +309,13 @@ class helper_plugin_move_op extends Plugin {
             io_sweepNS($src, 'mediadir');
 
             // Move the old revisions
-            if(!$FileMover->moveMediaAttic($src_ns, $src_name, $dst_ns, $dst_name)) {
+            if (!$FileMover->moveMediaAttic($src_ns, $src_name, $dst_ns, $dst_name)) {
                 // it's too late to stop the move, so just display a message.
                 msg(sprintf($this->getLang('mediaatticmoveerror'), $src), -1);
             }
 
             // Add meta data to all affected pages, so links get updated later
-            foreach($affected_pages as $id) {
+            foreach ($affected_pages as $id) {
                 $Rewriter->setMoveMeta($id, $src, $dst, 'media');
             }
         }
@@ -415,7 +420,8 @@ class helper_plugin_move_op extends Plugin {
      *
      * @return array
      */
-    public function getAffectedPages() {
+    public function getAffectedPages()
+    {
         return $this->affectedPages;
     }
 }

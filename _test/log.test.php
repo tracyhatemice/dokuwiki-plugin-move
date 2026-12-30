@@ -18,7 +18,7 @@ class plugin_move_log_test extends DokuWikiTest {
         $now = time();
         $date = date('Y-m-d H:i:s', $now);
 
-        $actual_log = $plan->build_log_line('P','oldpage','newpage',true);
+        $actual_log = $plan->buildLogLine('P','oldpage','newpage',true);
 
         $expected_log = "$now\t$date\tP\toldpage\tnewpage\tsuccess\t\n";
 
@@ -36,7 +36,7 @@ class plugin_move_log_test extends DokuWikiTest {
         $now = time();
         $date = date('Y-m-d H:i:s', $now);
 
-        $actual_log = $plan->build_log_line('P','oldpage','newpage',false);
+        $actual_log = $plan->buildLogLine('P','oldpage','newpage',false);
 
         $expected_log = "$now\t$date\tP\toldpage\tnewpage\tfailed\tTestMessage01\n";
 

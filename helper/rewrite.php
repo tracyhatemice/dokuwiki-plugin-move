@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Move Plugin Page Rewriter
  *
@@ -14,23 +15,22 @@ use dokuwiki\Parsing\Handler;
 use dokuwiki\Parsing\ModeRegistry;
 use dokuwiki\Parsing\Parser;
 
-
 /**
  * Class helper_plugin_move_rewrite
  *
  * This class handles the rewriting of wiki text to update the links
  */
-class helper_plugin_move_rewrite extends Plugin {
-
+class helper_plugin_move_rewrite extends Plugin
+{
     /**
      * Under what key is move data to be saved in metadata
      */
-    const METAKEY = 'plugin_move';
+    public const METAKEY = 'plugin_move';
 
     /**
      * What is they filename of the lockfile
      */
-    const LOCKFILENAME = '_plugin_move.lock';
+    public const LOCKFILENAME = '_plugin_move.lock';
 
     /**
      * @var string symbol to make move operations easily recognizable in change log
@@ -44,29 +44,38 @@ class helper_plugin_move_rewrite extends Plugin {
      * @param string $id The id of the page the metadata shall be loaded for
      * @return array|null The metadata of the page
      */
-    public function getMoveMeta($id) {
+    public function getMoveMeta($id)
+    {
         $all_meta = p_get_metadata($id, '', METADATA_DONT_RENDER);
 
         /* todo migrate old move data
         if(isset($all_meta['plugin_pagemove']) && !is_null($all_meta['plugin_pagemove'])) {
             if(isset($all_meta[self::METAKEY])) {
-                $all_meta[self::METAKEY] = array_merge_recursive($all_meta['plugin_pagemove'], $all_meta[self::METAKEY]);
+                $all_meta[self::METAKEY] = array_merge_recursive(
+                    $all_meta['plugin_pagemove'],
+                    $all_meta[self::METAKEY]
+                );
             } else {
                 $all_meta[self::METAKEY] = $all_meta['plugin_pagemove'];
             }
-            p_set_metadata($id, array(self::METAKEY => $all_meta[self::METAKEY], 'plugin_pagemove' => null), false, true);
+            p_set_metadata(
+                $id,
+                array(self::METAKEY => $all_meta[self::METAKEY], 'plugin_pagemove' => null),
+                false,
+                true
+            );
         }
         */
 
         // discard missing or empty array or string
         $meta = !empty($all_meta[self::METAKEY]) ? $all_meta[self::METAKEY] : array();
-        if(!isset($meta['origin'])) {
+        if (!isset($meta['origin'])) {
             $meta['origin'] = '';
         }
-        if(!isset($meta['pages'])) {
+        if (!isset($meta['pages'])) {
             $meta['pages'] = array();
         }
-        if(!isset($meta['media'])) {
+        if (!isset($meta['media'])) {
             $meta['media'] = array();
         }
 
@@ -78,7 +87,8 @@ class helper_plugin_move_rewrite extends Plugin {
      *
      * @param $id
      */
-    public function unsetMoveMeta($id) {
+    public function unsetMoveMeta($id)
+    {
         p_set_metadata($id, array(self::METAKEY => array()), false, true);
     }
 
@@ -91,7 +101,8 @@ class helper_plugin_move_rewrite extends Plugin {
      * @param string $type 'media' or 'page'
      * @throws Exception on wrong argument
      */
-    public function setMoveMeta($id, $src, $dst, $type) {
+    public function setMoveMeta($id, $src, $dst, $type)
+    {
         $this->setMoveMetas($id, array($src => $dst), $type);
     }
 
@@ -103,16 +114,17 @@ class helper_plugin_move_rewrite extends Plugin {
      * @param string $type  'media' or 'page'
      * @throws Exception
      */
-    public function setMoveMetas($id, $moves, $type) {
-        if($type != 'pages' && $type != 'media') {
+    public function setMoveMetas($id, $moves, $type)
+    {
+        if ($type != 'pages' && $type != 'media') {
             throw new Exception('wrong type specified');
         }
-        if(!page_exists($id, '', false)) {
+        if (!page_exists($id, '', false)) {
             return;
         }
 
         $meta = $this->getMoveMeta($id);
-        foreach($moves as $src => $dst) {
+        foreach ($moves as $src => $dst) {
             $meta[$type][] = array($src, $dst);
         }
 
@@ -126,10 +138,11 @@ class helper_plugin_move_rewrite extends Plugin {
      *
      * @param string $id moved page's original (and still current) id
      */
-    public function setSelfMoveMeta($id) {
+    public function setSelfMoveMeta($id)
+    {
         $meta = $this->getMoveMeta($id);
         // was this page moved multiple times? keep the orignal name til rewriting occured
-        if(isset($meta['origin']) && $meta['origin'] !== '') {
+        if (isset($meta['origin']) && $meta['origin'] !== '') {
             return;
         }
         $meta['origin'] = $id;
@@ -142,7 +155,8 @@ class helper_plugin_move_rewrite extends Plugin {
      *
      * @return bool
      */
-    public static function isLocked() {
+    public static function isLocked()
+    {
         global $PLUGIN_MOVE_WORKING;
         global $conf;
         $lockfile = $conf['lockdir'] . '/' . self::LOCKFILENAME;
@@ -152,7 +166,8 @@ class helper_plugin_move_rewrite extends Plugin {
     /**
      * Do not allow any rewrites in this process right now
      */
-    public static function addLock() {
+    public static function addLock()
+    {
         global $PLUGIN_MOVE_WORKING;
         global $conf;
         $PLUGIN_MOVE_WORKING = !empty($PLUGIN_MOVE_WORKING) ? $PLUGIN_MOVE_WORKING + 1 : 1;
@@ -169,11 +184,12 @@ class helper_plugin_move_rewrite extends Plugin {
     /**
      * Allow rerites in this process again, unless some other lock exists
      */
-    public static function removeLock() {
+    public static function removeLock()
+    {
         global $PLUGIN_MOVE_WORKING;
         global $conf;
         $PLUGIN_MOVE_WORKING = !empty($PLUGIN_MOVE_WORKING) ? $PLUGIN_MOVE_WORKING - 1 : 0;
-        $lockfile = $conf['lockdir'] . '/' .self::LOCKFILENAME;
+        $lockfile = $conf['lockdir'] . '/' . self::LOCKFILENAME;
         if (!file_exists($lockfile)) {
             throw new Exception("removeLock failed: lockfile missing");
         } else {
@@ -192,7 +208,8 @@ class helper_plugin_move_rewrite extends Plugin {
      *
      * @author Michael Große <grosse@cosmocode.de>
      */
-    public static function removeAllLocks() {
+    public static function removeAllLocks()
+    {
         global $conf;
         $lockfile = $conf['lockdir'] . '/' . self::LOCKFILENAME;
         if (file_exists($lockfile)) {
@@ -209,7 +226,8 @@ class helper_plugin_move_rewrite extends Plugin {
      * @param string $text The text to be rewritten
      * @return string        The rewritten wiki text
      */
-    public function rewrite($id, $text) {
+    public function rewrite($id, $text)
+    {
         global $conf;
         $meta = $this->getMoveMeta($id);
 
@@ -217,7 +235,7 @@ class helper_plugin_move_rewrite extends Plugin {
         $pages    = $meta['pages'];
         $media    = $meta['media'];
         $origin   = $meta['origin'];
-        if($origin == '') $origin = $id;
+        if ($origin == '') $origin = $id;
 
         $data = array(
             'id'          => $id,
@@ -230,12 +248,10 @@ class helper_plugin_move_rewrite extends Plugin {
         /*
          * PLUGIN_MOVE_HANDLERS REGISTER event:
          *
-         * Plugin handlers can be registered in the $handlers array, the key is the plugin name as it is given to the handler
-         * The handler needs to be a valid callback, it will get the following parameters:
-         * $match, $state, $pos, $pluginname, $handler. The first three parameters are equivalent to the parameters
-         * of the handle()-function of syntax plugins, the $pluginname is just the plugin name again so handler functions
-         * that handle multiple plugins can distinguish for which the match is. The last parameter is the handler object
-         * which is an instance of helper_plugin_move_handle
+         * Plugin handlers can be registered in the $handlers array; the key is the plugin name as given to the handler.
+         * The handler needs to be a valid callback receiving:
+         * $match, $state, $pos, $pluginname, $handler. The first three match syntax plugin handle() parameters,
+         * $pluginname identifies the plugin for multi-plugin handlers, and $handler is the helper_plugin_move_handler.
          */
         Event::createAndTrigger('PLUGIN_MOVE_HANDLERS_REGISTER', $data);
 
@@ -264,7 +280,7 @@ class helper_plugin_move_rewrite extends Plugin {
 
 
         //add modes to parser
-        foreach($modes as $mode) {
+        foreach ($modes as $mode) {
             $Parser->addMode($mode['mode'], $mode['obj']);
         }
 
@@ -280,13 +296,14 @@ class helper_plugin_move_rewrite extends Plugin {
      * @param string|null $text Old content of the page. When null is given the content is loaded from disk
      * @return string|bool The rewritten content, false on error
      */
-    public function rewritePage($id, $text = null, $save = true) {
+    public function rewritePage($id, $text = null, $save = true)
+    {
         $meta = $this->getMoveMeta($id);
-        if(is_null($text)) {
+        if (is_null($text)) {
             $text = rawWiki($id);
         }
 
-        if($meta['pages'] || $meta['media']) {
+        if ($meta['pages'] || $meta['media']) {
             $old_text = $text;
             $text     = $this->rewrite($id, $text);
 
@@ -296,28 +313,38 @@ class helper_plugin_move_rewrite extends Plugin {
             // non-empty page into an empty one. If it does, the rewriter ran into a problem
             // (e.g. an incompatible parser). Refuse to save, because saving empty content
             // would delete the page. dokuwiki/dokuwiki#4646
-            if($changed && trim($text) === '' && trim($old_text) !== '') {
+            if ($changed && trim($text) === '' && trim($old_text) !== '') {
                 msg(
                     'Error: Rewriting page ' . hsc($id) .
-                    ' resulted in empty content. Not saving to prevent data loss.', -1
+                    ' resulted in empty content. Not saving to prevent data loss.',
+                    -1
                 );
                 return false;
             }
 
             $file    = wikiFN($id, '', false);
             if ($save === true) {
-                if(is_writable($file) || !$changed) {
-                    if($changed) {
+                if (is_writable($file) || !$changed) {
+                    if ($changed) {
                         // Wait a second when the page has just been rewritten
                         $oldRev = filemtime(wikiFN($id));
-                        if($oldRev == time()) sleep(1);
+                        if ($oldRev == time()) sleep(1);
 
-                        saveWikiText($id, $text, $this->symbol . ' ' . $this->getLang('linkchange'), $this->getConf('minor'));
+                        saveWikiText(
+                            $id,
+                            $text,
+                            $this->symbol . ' ' . $this->getLang('linkchange'),
+                            $this->getConf('minor')
+                        );
                     }
                     $this->unsetMoveMeta($id);
                 } else {
                     // FIXME: print error here or fail silently?
-                    msg('Error: Page ' . hsc($id) . ' needs to be rewritten because of page renames but is not writable.', -1);
+                    msg(
+                        'Error: Page ' . hsc($id)
+                        . ' needs to be rewritten because of page renames but is not writable.',
+                        -1
+                    );
                     return false;
                 }
             }
@@ -325,5 +352,4 @@ class helper_plugin_move_rewrite extends Plugin {
 
         return $text;
     }
-
 }

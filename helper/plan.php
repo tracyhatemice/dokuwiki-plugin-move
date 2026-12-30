@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Move Plugin Operation Planner
  *
@@ -6,8 +7,10 @@
  * @author     Michael Hamann <michael@content-space.de>
  * @author     Andreas Gohr <gohr@cosmocode.de>
  */
-// must be run within Dokuwiki
-if(!defined('DOKU_INC')) die();
+
+use dokuwiki\Extension\Plugin;
+use dokuwiki\Search\Collection\PageMetaCollection;
+use dokuwiki\Search\MetadataSearch;
 
 /**
  * Class helper_plugin_move_plan
@@ -25,18 +28,15 @@ if(!defined('DOKU_INC')) die();
  *
  *   document - refers to either a page or a media file here
  */
-use dokuwiki\Extension\Plugin;
-use dokuwiki\Search\Collection\PageMetaCollection;
-use dokuwiki\Search\MetadataSearch;
-
-class helper_plugin_move_plan extends Plugin {
+class helper_plugin_move_plan extends Plugin
+{
     /** Number of operations per step  */
-    const OPS_PER_RUN = 10;
+    public const OPS_PER_RUN = 10;
 
-    const TYPE_PAGES = 1;
-    const TYPE_MEDIA = 2;
-    const CLASS_NS   = 4;
-    const CLASS_DOC  = 8;
+    public const TYPE_PAGES = 1;
+    public const TYPE_MEDIA = 2;
+    public const CLASS_NS   = 4;
+    public const CLASS_DOC  = 8;
 
     /**
      * @var array the options for this move plan
@@ -73,7 +73,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * initializes state (if any) for continuiation of a running move op
      */
-    public function __construct() {
+    public function __construct()
+    {
         global $conf;
 
         // set the file locations
@@ -98,7 +99,8 @@ class helper_plugin_move_plan extends Plugin {
      * If no options are found, the default options will be extended by any available
      * config options
      */
-    protected function loadOptions() {
+    protected function loadOptions()
+    {
         // (re)set defaults
         $this->options = array(
             // status
@@ -123,9 +125,9 @@ class helper_plugin_move_plan extends Plugin {
 
         // merge whatever options are saved currently
         $file = $this->files['opts'];
-        if(file_exists($file)) {
+        if (file_exists($file)) {
             $options = @unserialize(io_readFile($file, false), ['allowed_classes' => false]);
-            if(is_array($options)) {
+            if (is_array($options)) {
                 $this->options = array_merge($this->options, $options);
             }
         }
@@ -136,7 +138,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return bool
      */
-    protected function saveOptions() {
+    protected function saveOptions()
+    {
         return io_saveFile($this->files['opts'], serialize($this->options));
     }
 
@@ -146,8 +149,9 @@ class helper_plugin_move_plan extends Plugin {
      * @param $name
      * @return mixed|null
      */
-    public function getOption($name) {
-        if(isset($this->options[$name])) {
+    public function getOption($name)
+    {
+        if (isset($this->options[$name])) {
             return $this->options[$name];
         }
         return null;
@@ -162,7 +166,8 @@ class helper_plugin_move_plan extends Plugin {
      * @param $name
      * @param $value
      */
-    public function setOption($name, $value) {
+    public function setOption($name, $value)
+    {
         $this->options[$name] = $value;
     }
 
@@ -171,7 +176,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return float
      */
-    public function getProgress() {
+    public function getProgress()
+    {
         $max =
             $this->options['pages_all'] +
             $this->options['media_all'];
@@ -180,12 +186,12 @@ class helper_plugin_move_plan extends Plugin {
             $this->options['pages_run'] +
             $this->options['media_run'];
 
-        if($this->options['autorewrite']) {
+        if ($this->options['autorewrite']) {
             $max += $this->options['affpg_all'];
             $remain += $this->options['affpg_run'];
         }
 
-        if($max == 0) return 0;
+        if ($max == 0) return 0;
         return round((($max - $remain) * 100) / $max, 2);
     }
 
@@ -194,7 +200,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return bool
      */
-    public function inProgress() {
+    public function inProgress()
+    {
         return (bool) $this->options['started'];
     }
 
@@ -203,7 +210,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return bool
      */
-    public function isCommited() {
+    public function isCommited()
+    {
         return $this->options['committed'];
     }
 
@@ -213,7 +221,8 @@ class helper_plugin_move_plan extends Plugin {
      * @param string $src
      * @param string $dst
      */
-    public function addPageMove($src, $dst) {
+    public function addPageMove($src, $dst)
+    {
         $this->addMove($src, $dst, self::CLASS_DOC, self::TYPE_PAGES);
     }
 
@@ -223,7 +232,8 @@ class helper_plugin_move_plan extends Plugin {
      * @param string $src
      * @param string $dst
      */
-    public function addMediaMove($src, $dst) {
+    public function addMediaMove($src, $dst)
+    {
         $this->addMove($src, $dst, self::CLASS_DOC, self::TYPE_MEDIA);
     }
 
@@ -233,7 +243,8 @@ class helper_plugin_move_plan extends Plugin {
      * @param string $src
      * @param string $dst
      */
-    public function addPageNamespaceMove($src, $dst) {
+    public function addPageNamespaceMove($src, $dst)
+    {
         $this->addMove($src, $dst, self::CLASS_NS, self::TYPE_PAGES);
     }
 
@@ -243,7 +254,8 @@ class helper_plugin_move_plan extends Plugin {
      * @param string $src
      * @param string $dst
      */
-    public function addMediaNamespaceMove($src, $dst) {
+    public function addMediaNamespaceMove($src, $dst)
+    {
         $this->addMove($src, $dst, self::CLASS_NS, self::TYPE_MEDIA);
     }
 
@@ -256,8 +268,9 @@ class helper_plugin_move_plan extends Plugin {
      * @param int    $type  (PLUGIN_MOVE_TYPE_PAGE|self::TYPE_MEDIA)
      * @throws Exception
      */
-    protected function addMove($src, $dst, $class = self::CLASS_NS, $type = self::TYPE_PAGES) {
-        if($this->options['committed']) throw new Exception('plan is committed already, can not be added to');
+    protected function addMove($src, $dst, $class = self::CLASS_NS, $type = self::TYPE_PAGES)
+    {
+        if ($this->options['committed']) throw new Exception('plan is committed already, can not be added to');
 
         $src = cleanID($src);
         $dst = cleanID($dst);
@@ -273,8 +286,9 @@ class helper_plugin_move_plan extends Plugin {
     /**
      * Abort any move or plan in progress and reset the helper
      */
-    public function abort() {
-        foreach($this->files as $file) {
+    public function abort()
+    {
+        foreach ($this->files as $file) {
             @unlink($file);
         }
         $this->plan = array();
@@ -291,10 +305,11 @@ class helper_plugin_move_plan extends Plugin {
      * @throws Exception if you try to commit a plan twice
      * @return bool true if the plan was committed
      */
-    public function commit() {
+    public function commit()
+    {
         global $conf;
 
-        if($this->options['committed']) throw new Exception('plan is committed already, can not be committed again');
+        if ($this->options['committed']) throw new Exception('plan is committed already, can not be committed again');
 
         helper_plugin_move_rewrite::addLock();
 
@@ -302,8 +317,8 @@ class helper_plugin_move_plan extends Plugin {
         usort($this->plan, array($this, 'planSorter'));
 
         // get all the documents to be moved and store them in their lists
-        foreach($this->plan as $move) {
-            if($move['class'] == self::CLASS_DOC) {
+        foreach ($this->plan as $move) {
+            if ($move['class'] == self::CLASS_DOC) {
                 // these can just be added
                 $this->addToDocumentList($move['src'], $move['dst'], $move['type']);
             } else {
@@ -311,35 +326,35 @@ class helper_plugin_move_plan extends Plugin {
                 $docs = array();
                 $path = utf8_encodeFN(str_replace(':', '/', $move['src']));
                 $opts = array('depth' => 0, 'skipacl' => true);
-                if($move['type'] == self::TYPE_PAGES) {
+                if ($move['type'] == self::TYPE_PAGES) {
                     search($docs, $conf['datadir'], 'search_allpages', $opts, $path);
                 } else {
                     search($docs, $conf['mediadir'], 'search_media', $opts, $path);
                 }
 
                 // how much namespace to strip?
-                if($move['src'] !== '') {
+                if ($move['src'] !== '') {
                     $strip = strlen($move['src']) + 1;
                 } else {
                     $strip = 0;
                 }
-                if($move['dst']) $move['dst'] .= ':';
+                if ($move['dst']) $move['dst'] .= ':';
 
                 // now add all the found documents to our lists
-                foreach($docs as $doc) {
+                foreach ($docs as $doc) {
                     $from = $doc['id'];
                     $to   = $move['dst'] . substr($doc['id'], $strip);
                     $this->addToDocumentList($from, $to, $move['type']);
                 }
 
                 // remember the namespace move itself
-                if($move['type'] == self::TYPE_PAGES) {
+                if ($move['type'] == self::TYPE_PAGES) {
                     // FIXME we use this to move namespace subscriptions later on and for now only do it on
                     //       page namespace moves, but subscriptions work for both, but what when only one of
                     //       them is moved? Should it be copied then? Complicated. This is good enough for now
                     $this->addToDocumentList($move['src'], $move['dst'], self::CLASS_NS);
                 }
-                $this->findMissingDocuments($move['src'] . ':', $move['dst'],$move['type']);
+                $this->findMissingDocuments($move['src'] . ':', $move['dst'], $move['type']);
             }
             // store what pages are affected by this move
             $this->findAffectedPages($move['src'], $move['dst'], $move['class'], $move['type']);
@@ -347,7 +362,7 @@ class helper_plugin_move_plan extends Plugin {
 
         $this->storeDocumentLists();
 
-        if(!$this->options['pages_all'] && !$this->options['media_all']) {
+        if (!$this->options['pages_all'] && !$this->options['media_all']) {
             msg($this->getLang('noaction'), -1);
             return false;
         }
@@ -365,49 +380,50 @@ class helper_plugin_move_plan extends Plugin {
      * @return bool|int false on errors, otherwise the number of remaining steps
      * @throws Exception
      */
-    public function nextStep($skip = false) {
-        if(!$this->options['committed']) throw new Exception('plan is not committed yet!');
+    public function nextStep($skip = false)
+    {
+        if (!$this->options['committed']) throw new Exception('plan is not committed yet!');
 
         // execution has started
-        if(!$this->options['started']) $this->options['started'] = time();
+        if (!$this->options['started']) $this->options['started'] = time();
 
         helper_plugin_move_rewrite::addLock();
 
-        if(@filesize($this->files['pagelist']) > 1) {
+        if (@filesize($this->files['pagelist']) > 1) {
             $todo = $this->stepThroughDocuments(self::TYPE_PAGES, $skip);
-            if($todo === false) return $this->storeError();
+            if ($todo === false) return $this->storeError();
             return max($todo, 1); // force one more call
         }
 
-        if(@filesize($this->files['medialist']) > 1) {
+        if (@filesize($this->files['medialist']) > 1) {
             $todo = $this->stepThroughDocuments(self::TYPE_MEDIA, $skip);
-            if($todo === false) return $this->storeError();
+            if ($todo === false) return $this->storeError();
             return max($todo, 1); // force one more call
         }
 
-        if(@filesize($this->files['missing']) > 1 && @filesize($this->files['affected']) > 1) {
+        if (@filesize($this->files['missing']) > 1 && @filesize($this->files['affected']) > 1) {
             $todo = $this->stepThroughMissingDocuments(self::TYPE_PAGES);
-            if($todo === false) return $this->storeError();
+            if ($todo === false) return $this->storeError();
             return max($todo, 1); // force one more call
         }
 
-        if(@filesize($this->files['missing_media']) > 1 && @filesize($this->files['affected']) > 1) {
+        if (@filesize($this->files['missing_media']) > 1 && @filesize($this->files['affected']) > 1) {
             $todo = $this->stepThroughMissingDocuments(self::TYPE_MEDIA);
-            if($todo === false)return $this->storeError();
+            if ($todo === false)return $this->storeError();
             return max($todo, 1); // force one more call
         }
 
-        if(@filesize($this->files['namespaces']) > 1) {
+        if (@filesize($this->files['namespaces']) > 1) {
             $todo = $this->stepThroughNamespaces();
-            if($todo === false) return $this->storeError();
+            if ($todo === false) return $this->storeError();
             return max($todo, 1); // force one more call
         }
 
         helper_plugin_move_rewrite::removeAllLocks();
 
-        if($this->options['autorewrite'] && @filesize($this->files['affected']) > 1) {
+        if ($this->options['autorewrite'] && @filesize($this->files['affected']) > 1) {
             $todo = $this->stepThroughAffectedPages();
-            if($todo === false) return $this->storeError();
+            if ($todo === false) return $this->storeError();
             return max($todo, 1); // force one more call
         }
 
@@ -421,15 +437,16 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return string
      */
-    public function previewHTML() {
+    public function previewHTML()
+    {
         $html = '';
 
         $html .= '<ul>';
-        if(@file_exists($this->files['pagelist'])) {
+        if (@file_exists($this->files['pagelist'])) {
             $pagelist = file($this->files['pagelist']);
-            foreach($pagelist as $line) {
+            foreach ($pagelist as $line) {
                 $parts = explode("\t", trim($line), 2);
-                if(count($parts) < 2) continue;
+                if (count($parts) < 2) continue;
                 [$old, $new] = $parts;
 
                 $html .= '<li class="page"><div class="li">';
@@ -439,11 +456,11 @@ class helper_plugin_move_plan extends Plugin {
                 $html .= '</div></li>';
             }
         }
-        if(@file_exists($this->files['medialist'])) {
+        if (@file_exists($this->files['medialist'])) {
             $medialist = file($this->files['medialist']);
-            foreach($medialist as $line) {
+            foreach ($medialist as $line) {
                 $parts = explode("\t", trim($line), 2);
-                if(count($parts) < 2) continue;
+                if (count($parts) < 2) continue;
                 [$old, $new] = $parts;
 
                 $html .= '<li class="media"><div class="li">';
@@ -453,9 +470,9 @@ class helper_plugin_move_plan extends Plugin {
                 $html .= '</div></li>';
             }
         }
-        if(@file_exists($this->files['affected'])) {
+        if (@file_exists($this->files['affected'])) {
             $medialist = file($this->files['affected']);
-            foreach($medialist as $page) {
+            foreach ($medialist as $page) {
                 $html .= '<li class="affected"><div class="li">';
                 $html .= '↷';
                 $html .= hsc($page);
@@ -474,9 +491,10 @@ class helper_plugin_move_plan extends Plugin {
      * @param bool $skip should the first item be skipped?
      * @return bool|int false on error, otherwise the number of remaining documents
      */
-    protected function stepThroughDocuments($type = self::TYPE_PAGES, $skip = false) {
+    protected function stepThroughDocuments($type = self::TYPE_PAGES, $skip = false)
+    {
 
-        if($type == self::TYPE_PAGES) {
+        if ($type == self::TYPE_PAGES) {
             $file    = $this->files['pagelist'];
             $mark    = 'P';
             $call    = 'movePage';
@@ -491,14 +509,14 @@ class helper_plugin_move_plan extends Plugin {
         $doclist = fopen($file, 'a+');
         $return_items_run = $this->options[$items_run_counter];
 
-        for($i = 0; $i < helper_plugin_move_plan::OPS_PER_RUN; $i++) {
+        for ($i = 0; $i < helper_plugin_move_plan::OPS_PER_RUN; $i++) {
             $log = "";
             $line = $this->getLastLine($doclist);
-            if($line === false) {
+            if ($line === false) {
                 break;
             }
             $parts = explode("\t", trim($line), 2);
-            if(count($parts) < 2) {
+            if (count($parts) < 2) {
                 ftruncate($doclist, ftell($doclist));
                 $this->options[$items_run_counter] = max(0, $this->options[$items_run_counter] - 1);
                 $return_items_run = $this->options[$items_run_counter];
@@ -508,22 +526,22 @@ class helper_plugin_move_plan extends Plugin {
             [$src, $dst] = $parts;
 
             // should this item be skipped?
-            if($skip === true) {
+            if ($skip === true) {
                 $skip = false;
             } else {
             // move the page
-                if(!$this->MoveOperator->$call($src, $dst)) {
-                    $log .= $this->build_log_line($mark, $src, $dst, false); // FAILURE!
+                if (!$this->MoveOperator->$call($src, $dst)) {
+                    $log .= $this->buildLogLine($mark, $src, $dst, false); // FAILURE!
 
                     // automatically skip this item only if wanted...
-                    if(!$this->options['autoskip']) {
+                    if (!$this->options['autoskip']) {
                         // ...otherwise abort the operation
                         fclose($doclist);
                         $return_items_run = false;
                         break;
                     }
                 } else {
-                    $log .= $this->build_log_line($mark, $src, $dst, true); // SUCCESS!
+                    $log .= $this->buildLogLine($mark, $src, $dst, true); // SUCCESS!
                 }
             }
 
@@ -535,7 +553,7 @@ class helper_plugin_move_plan extends Plugin {
             ftruncate($doclist, ftell($doclist));
             $this->options[$items_run_counter]--;
             $return_items_run = $this->options[$items_run_counter];
-            $this->write_log($log);
+            $this->writeLog($log);
             $this->saveOptions();
         }
 
@@ -550,15 +568,16 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return bool|int false on error, otherwise the number of remaining documents
      */
-    protected function stepThroughAffectedPages() {
+    protected function stepThroughAffectedPages()
+    {
         /** @var helper_plugin_move_rewrite $Rewriter */
         $Rewriter = plugin_load('helper', 'move_rewrite');
 
         // handle affected pages
         $doclist = fopen($this->files['affected'], 'a+');
-        for($i = 0; $i < helper_plugin_move_plan::OPS_PER_RUN; $i++) {
+        for ($i = 0; $i < helper_plugin_move_plan::OPS_PER_RUN; $i++) {
             $page = $this->getLastLine($doclist);
-            if($page === false) break;
+            if ($page === false) break;
 
             // rewrite it
             $Rewriter->rewritePage($page);
@@ -587,8 +606,9 @@ class helper_plugin_move_plan extends Plugin {
      * @return int always 0
      * @throws Exception
      */
-    protected function stepThroughMissingDocuments($type = self::TYPE_PAGES) {
-        if($type != self::TYPE_PAGES && $type != self::TYPE_MEDIA) {
+    protected function stepThroughMissingDocuments($type = self::TYPE_PAGES)
+    {
+        if ($type != self::TYPE_PAGES && $type != self::TYPE_MEDIA) {
             throw new Exception('wrong type specified');
         }
         /** @var helper_plugin_move_rewrite $Rewriter */
@@ -601,17 +621,17 @@ class helper_plugin_move_plan extends Plugin {
             $missing_fn = $this->files['missing_media'];
         }
         $missing = file($missing_fn);
-        foreach($missing as $line) {
+        foreach ($missing as $line) {
             $line = trim($line);
-            if($line == '') continue;
+            if ($line == '') continue;
             $parts = explode("\t", $line, 2);
-            if(count($parts) < 2) continue;
+            if (count($parts) < 2) continue;
             [$src, $dst] = $parts;
             $miss[$src] = $dst;
         }
 
         $affected = file($this->files['affected']);
-        foreach($affected as $page){
+        foreach ($affected as $page) {
             $page = trim($page);
 
             if ($type == self::TYPE_PAGES) {
@@ -636,14 +656,15 @@ class helper_plugin_move_plan extends Plugin {
      * @todo maybe add an event so plugins can move more stuff?
      * @todo fixed that $src and $dst are seperated by tab, not newline. This method has no tests?
      */
-    protected function stepThroughNamespaces() {
+    protected function stepThroughNamespaces()
+    {
         /** @var helper_plugin_move_file $FileMover */
         $FileMover = plugin_load('helper', 'move_file');
 
         $lines = io_readFile($this->files['namespaces']);
         $lines = explode("\n", $lines);
 
-        foreach($lines as $line) {
+        foreach ($lines as $line) {
             // There is an empty line at the end of the list.
             if ($line === '') continue;
 
@@ -664,10 +685,11 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return bool always false
      */
-    protected function storeError() {
+    protected function storeError()
+    {
         global $MSG;
 
-        if(is_array($MSG) && count($MSG)) {
+        if (is_array($MSG) && count($MSG)) {
             $last                       = array_shift($MSG);
             $this->options['lasterror'] = $last['msg'];
             unset($GLOBALS['MSG']);
@@ -682,7 +704,8 @@ class helper_plugin_move_plan extends Plugin {
     /**
      * Reset the error state
      */
-    protected function clearError() {
+    protected function clearError()
+    {
         $this->options['lasterror'] = false;
         $this->saveOptions();
     }
@@ -692,7 +715,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @return bool|string
      */
-    public function getLastError() {
+    public function getLastError()
+    {
         return $this->options['lasterror'];
     }
 
@@ -707,18 +731,19 @@ class helper_plugin_move_plan extends Plugin {
      * @param int    $type
      * @throws Exception
      */
-    protected function addToDocumentList($src, $dst, $type = self::TYPE_PAGES) {
-        if($type == self::TYPE_PAGES) {
+    protected function addToDocumentList($src, $dst, $type = self::TYPE_PAGES)
+    {
+        if ($type == self::TYPE_PAGES) {
             $store = 'pages';
-        } else if($type == self::TYPE_MEDIA) {
+        } elseif ($type == self::TYPE_MEDIA) {
             $store = 'media';
-        } else if($type == self::CLASS_NS) {
+        } elseif ($type == self::CLASS_NS) {
             $store = 'ns';
         } else {
             throw new Exception('Unknown type ' . $type);
         }
 
-        if(!isset($this->tmpstore[$store][$src])) {
+        if (!isset($this->tmpstore[$store][$src])) {
             $this->tmpstore[$store][$src] = $dst;
         }
     }
@@ -728,11 +753,12 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @param string|array $pages
      */
-    protected function addToAffectedPagesList($pages) {
-        if(!is_array($pages)) $pages = array($pages);
+    protected function addToAffectedPagesList($pages)
+    {
+        if (!is_array($pages)) $pages = array($pages);
 
-        foreach($pages as $page) {
-            if(!isset($this->tmpstore['affpg'][$page])) {
+        foreach ($pages as $page) {
+            if (!isset($this->tmpstore['affpg'][$page])) {
                 $this->tmpstore['affpg'][$page] = true;
             }
         }
@@ -748,26 +774,27 @@ class helper_plugin_move_plan extends Plugin {
      * @param int    $class
      * @param int    $type
      */
-    protected function findAffectedPages($src, $dst, $class, $type) {
+    protected function findAffectedPages($src, $dst, $class, $type)
+    {
         $search = new MetadataSearch();
 
-        if($class == self::CLASS_NS) {
+        if ($class == self::CLASS_NS) {
             $src_ = "$src:*"; // use wildcard lookup for namespaces
         } else {
             $src_ = $src;
         }
 
         $pages = array();
-        if($type == self::TYPE_PAGES) {
+        if ($type == self::TYPE_PAGES) {
             $pages = $search->lookupKey('relation_references', $src_);
             $len = strlen($src);
-            foreach($pages as &$page) {
+            foreach ($pages as &$page) {
                 if (substr($page, 0, $len + 1) === "$src:") {
                     $page = $dst . substr($page, $len + 1);
                 }
             }
             unset($page);
-        } else if($type == self::TYPE_MEDIA) {
+        } elseif ($type == self::TYPE_MEDIA) {
             $pages = $search->lookupKey('relation_media', $src_);
         }
 
@@ -781,22 +808,23 @@ class helper_plugin_move_plan extends Plugin {
      * @param string $dst destination namespace
      * @param int    $type either self::TYPE_PAGES or self::TYPE_MEDIA
      */
-    protected function findMissingDocuments($src, $dst, $type = self::TYPE_PAGES) {
+    protected function findMissingDocuments($src, $dst, $type = self::TYPE_PAGES)
+    {
         $key = ($type == self::TYPE_PAGES) ? 'relation_references' : 'relation_media';
         $tokenIndex = (new PageMetaCollection($key))->getTokenIndex();
 
         $len = strlen($src);
-        foreach($tokenIndex as $page) {
-            if(substr($page, 0, $len) !== $src) continue;
+        foreach ($tokenIndex as $page) {
+            if (substr($page, 0, $len) !== $src) continue;
 
             // remember missing pages
             if ($type == self::TYPE_PAGES) {
-                if(!page_exists($page)) {
+                if (!page_exists($page)) {
                     $newpage = $dst . substr($page, $len);
                     $this->tmpstore['miss'][$page] = $newpage;
                 }
             } else {
-                if(!file_exists(mediaFN($page))){
+                if (!file_exists(mediaFN($page))) {
                     $newpage = $dst . substr($page, $len);
                     $this->tmpstore['miss_media'][$page] = $newpage;
                 }
@@ -809,7 +837,8 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @throws Exception
      */
-    protected function storeDocumentLists() {
+    protected function storeDocumentLists()
+    {
         $lists = array(
             'pages' => $this->files['pagelist'],
             'media' => $this->files['medialist'],
@@ -819,26 +848,25 @@ class helper_plugin_move_plan extends Plugin {
             'miss_media'  => $this->files['missing_media'],
         );
 
-        foreach($lists as $store => $file) {
+        foreach ($lists as $store => $file) {
             // anything to do?
             $count = count($this->tmpstore[$store]);
-            if(!$count) continue;
+            if (!$count) continue;
 
             // prepare and save content
             $data                   = '';
             $this->tmpstore[$store] = array_reverse($this->tmpstore[$store]); // store in reverse order
-            foreach($this->tmpstore[$store] as $src => $dst) {
-                if($dst === true) {
+            foreach ($this->tmpstore[$store] as $src => $dst) {
+                if ($dst === true) {
                     $data .= "$src\n"; // for affected pages only one ID is saved
                 } else {
                     $data .= "$src\t$dst\n";
                 }
-
             }
             io_saveFile($file, $data);
 
             // set counters
-            if($store != 'ns') {
+            if ($store != 'ns') {
                 $this->options[$store . '_all'] = $count;
                 $this->options[$store . '_run'] = $count;
             }
@@ -855,19 +883,20 @@ class helper_plugin_move_plan extends Plugin {
      * @param resource $handle The file handle to read from
      * @return string|bool the last id from the list or false if there is none
      */
-    protected function getLastLine($handle) {
+    protected function getLastLine($handle)
+    {
         // begin the seek at the end of the file
         fseek($handle, 0, SEEK_END);
         $line = '';
 
         // seek one backwards as long as it's possible
-        while(fseek($handle, -1, SEEK_CUR) >= 0) {
+        while (fseek($handle, -1, SEEK_CUR) >= 0) {
             $c = fgetc($handle);
-            if($c === false) return false; // EOF, i.e. the file is empty
+            if ($c === false) return false; // EOF, i.e. the file is empty
             fseek($handle, -1, SEEK_CUR); // reset the position to the character that was read
 
-            if($c == "\n") {
-                if($line === '') {
+            if ($c == "\n") {
+                if ($line === '') {
                     continue; // this line was empty, continue
                 } else {
                     break; // we have a line, finish
@@ -877,7 +906,7 @@ class helper_plugin_move_plan extends Plugin {
             $line = $c . $line; // prepend char to line
         }
 
-        if($line === '') return false; // beginning of file reached and no content
+        if ($line === '') return false; // beginning of file reached and no content
 
         return $line;
     }
@@ -889,20 +918,21 @@ class helper_plugin_move_plan extends Plugin {
      * @param $b
      * @return int
      */
-    public function planSorter($a, $b) {
+    public function planSorter($a, $b)
+    {
         // do page moves before namespace moves
-        if($a['class'] == self::CLASS_DOC && $b['class'] == self::CLASS_NS) {
+        if ($a['class'] == self::CLASS_DOC && $b['class'] == self::CLASS_NS) {
             return -1;
         }
-        if($a['class'] == self::CLASS_NS && $b['class'] == self::CLASS_DOC) {
+        if ($a['class'] == self::CLASS_NS && $b['class'] == self::CLASS_DOC) {
             return 1;
         }
 
         // do pages before media
-        if($a['type'] == self::TYPE_PAGES && $b['type'] == self::TYPE_MEDIA) {
+        if ($a['type'] == self::TYPE_PAGES && $b['type'] == self::TYPE_MEDIA) {
             return -1;
         }
-        if($a['type'] == self::TYPE_MEDIA && $b['type'] == self::TYPE_PAGES) {
+        if ($a['type'] == self::TYPE_MEDIA && $b['type'] == self::TYPE_PAGES) {
             return 1;
         }
 
@@ -912,9 +942,9 @@ class helper_plugin_move_plan extends Plugin {
         $alen = substr_count($a['src'], ':');
         $blen = substr_count($b['src'], ':');
 
-        if($alen > $blen) {
+        if ($alen > $blen) {
             return -1;
-        } elseif($alen < $blen) {
+        } elseif ($alen < $blen) {
             return 1;
         }
         return 0;
@@ -933,12 +963,13 @@ class helper_plugin_move_plan extends Plugin {
      * @author Andreas Gohr <gohr@cosmocode.de>
      * @author Michael Große <grosse@cosmocode.de>
      */
-    public function build_log_line ($type, $from, $to, $success) {
+    public function buildLogLine($type, $from, $to, $success)
+    {
         global $MSG;
 
         $now = time();
         $date   = date('Y-m-d H:i:s', $now); // for human readability
-        if($success) {
+        if ($success) {
             $ok  = 'success';
             $msg = '';
         } else {
@@ -956,11 +987,11 @@ class helper_plugin_move_plan extends Plugin {
      *
      * @param $log
      */
-    protected function write_log ($log) {
+    protected function writeLog($log)
+    {
         global $conf;
         $optime = $this->options['started'];
         $file   = $conf['cachedir'] . '/move/' . dformat($optime, '%Y%m%d-%H%M%S') . '.log';
         io_saveFile($file, $log, true);
     }
-
 }

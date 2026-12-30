@@ -19,7 +19,7 @@ class action_plugin_move_tree extends ActionPlugin
      */
     public function register(EventHandler $controller)
     {
-        $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handle_ajax_call');
+        $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handleAjaxCall');
     }
 
     /**
@@ -28,7 +28,7 @@ class action_plugin_move_tree extends ActionPlugin
      * @param Event $event
      * @param mixed $params
      */
-    public function handle_ajax_call(Event $event, $params)
+    public function handleAjaxCall(Event $event, $params)
     {
         if ($event->data !== 'plugin_move_tree') {
             return;

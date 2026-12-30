@@ -93,10 +93,10 @@ class admin_plugin_move_main extends AdminPlugin
     {
         // decide what to do based on the plan's state
         if ($this->plan->isCommited()) {
-            $this->GUI_progress();
+            $this->guiProgress();
         } else {
             // display form
-            $this->GUI_simpleForm();
+            $this->guiSimpleForm();
         }
     }
 
@@ -192,7 +192,7 @@ class admin_plugin_move_main extends AdminPlugin
     /**
      * Display the simple move form
      */
-    protected function GUI_simpleForm()
+    protected function guiSimpleForm()
     {
         global $ID;
 
@@ -268,7 +268,7 @@ class admin_plugin_move_main extends AdminPlugin
     /**
      * Display the GUI while the move progresses
      */
-    protected function GUI_progress()
+    protected function guiProgress()
     {
         echo '<div id="plugin_move__progress">';
 

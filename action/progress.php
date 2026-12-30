@@ -19,7 +19,7 @@ class action_plugin_move_progress extends ActionPlugin
      */
     public function register(EventHandler $controller)
     {
-        $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handle_ajax');
+        $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'handleAjax');
     }
 
     /**
@@ -27,7 +27,7 @@ class action_plugin_move_progress extends ActionPlugin
      *
      * @param Event $event
      */
-    public function handle_ajax(Event $event)
+    public function handleAjax(Event $event)
     {
         if ($event->data !== 'plugin_move_progress') {
             return;

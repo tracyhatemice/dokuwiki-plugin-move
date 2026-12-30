@@ -20,8 +20,8 @@ class action_plugin_move_rewrite extends ActionPlugin
      */
     public function register(EventHandler $controller)
     {
-        $controller->register_hook('IO_WIKIPAGE_READ', 'AFTER', $this, 'handle_read', []);
-        $controller->register_hook('PARSER_CACHE_USE', 'BEFORE', $this, 'handle_cache', []);
+        $controller->register_hook('IO_WIKIPAGE_READ', 'AFTER', $this, 'handleRead', []);
+        $controller->register_hook('PARSER_CACHE_USE', 'BEFORE', $this, 'handleCache', []);
     }
 
     /**
@@ -30,7 +30,7 @@ class action_plugin_move_rewrite extends ActionPlugin
      * @param Event $event The event object
      * @param mixed $param Optional parameters (not used)
      */
-    public function handle_read(Event $event, $param)
+    public function handleRead(Event $event, $param)
     {
         global $ACT, $conf;
         static $stack = [];
@@ -95,7 +95,7 @@ class action_plugin_move_rewrite extends ActionPlugin
      * @param Event $event The event object
      * @param mixed $param Optional parameters (not used)
      */
-    public function handle_cache(Event $event, $param)
+    public function handleCache(Event $event, $param)
     {
         global $conf;
         /** @var CacheParser $cache */
