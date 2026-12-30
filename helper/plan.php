@@ -41,32 +41,32 @@ class helper_plugin_move_plan extends Plugin
     /**
      * @var array the options for this move plan
      */
-    protected $options = array(); // defaults are set in loadOptions()
+    protected $options = []; // defaults are set in loadOptions()
 
     /**
      * @var array holds the location of the different list and state files
      */
-    protected $files = array();
+    protected $files = [];
 
     /**
      * @var array the planned moves
      */
-    protected $plan = array();
+    protected $plan = [];
 
     /**
      * @var array temporary holder of document lists
      */
-    protected $tmpstore = array(
-        'pages' => array(),
-        'media' => array(),
-        'ns'    => array(),
-        'affpg' => array(),
-        'miss'  => array(),
-        'miss_media'  => array(),
-    );
+    protected $tmpstore = [
+        'pages' => [],
+        'media' => [],
+        'ns'    => [],
+        'affpg' => [],
+        'miss'  => [],
+        'miss_media'  => [],
+    ];
 
     /** @var helper_plugin_move_op $MoveOperator */
-    protected $MoveOperator = null;
+    protected $MoveOperator;
 
     /**
      * Constructor
@@ -78,7 +78,7 @@ class helper_plugin_move_plan extends Plugin
         global $conf;
 
         // set the file locations
-        $this->files = array(
+        $this->files = [
             'opts'       => $conf['metadir'] . '/__move_opts',
             'pagelist'   => $conf['metadir'] . '/__move_pagelist',
             'medialist'  => $conf['metadir'] . '/__move_medialist',
@@ -86,7 +86,7 @@ class helper_plugin_move_plan extends Plugin
             'namespaces' => $conf['metadir'] . '/__move_namespaces',
             'missing'    => $conf['metadir'] . '/__move_missing',
             'missing_media'    => $conf['metadir'] . '/__move_missing_media',
-        );
+        ];
 
         $this->MoveOperator = plugin_load('helper', 'move_op');
 
@@ -102,7 +102,7 @@ class helper_plugin_move_plan extends Plugin
     protected function loadOptions()
     {
         // (re)set defaults
-        $this->options = array(
+        $this->options = [
             // status
             'committed'   => false,
             'started'     => 0,
@@ -121,7 +121,7 @@ class helper_plugin_move_plan extends Plugin
 
             // errors
             'lasterror'   => false
-        );
+        ];
 
         // merge whatever options are saved currently
         $file = $this->files['opts'];
@@ -151,10 +151,7 @@ class helper_plugin_move_plan extends Plugin
      */
     public function getOption($name)
     {
-        if (isset($this->options[$name])) {
-            return $this->options[$name];
-        }
-        return null;
+        return $this->options[$name] ?? null;
     }
 
     /**
@@ -275,12 +272,12 @@ class helper_plugin_move_plan extends Plugin
         $src = cleanID($src);
         $dst = cleanID($dst);
 
-        $this->plan[] = array(
+        $this->plan[] = [
             'src'   => $src,
             'dst'   => $dst,
             'class' => $class,
             'type'  => $type
-        );
+        ];
     }
 
     /**
@@ -291,7 +288,7 @@ class helper_plugin_move_plan extends Plugin
         foreach ($this->files as $file) {
             @unlink($file);
         }
-        $this->plan = array();
+        $this->plan = [];
         $this->loadOptions();
         helper_plugin_move_rewrite::removeAllLocks();
     }
@@ -314,7 +311,7 @@ class helper_plugin_move_plan extends Plugin
         helper_plugin_move_rewrite::addLock();
 
 
-        usort($this->plan, array($this, 'planSorter'));
+        usort($this->plan, $this->planSorter(...));
 
         // get all the documents to be moved and store them in their lists
         foreach ($this->plan as $move) {
@@ -323,9 +320,9 @@ class helper_plugin_move_plan extends Plugin
                 $this->addToDocumentList($move['src'], $move['dst'], $move['type']);
             } else {
                 // here we need a list of content first, search for it
-                $docs = array();
+                $docs = [];
                 $path = utf8_encodeFN(str_replace(':', '/', $move['src']));
-                $opts = array('depth' => 0, 'skipacl' => true);
+                $opts = ['depth' => 0, 'skipacl' => true];
                 if ($move['type'] == self::TYPE_PAGES) {
                     search($docs, $conf['datadir'], 'search_allpages', $opts, $path);
                 } else {
@@ -614,7 +611,7 @@ class helper_plugin_move_plan extends Plugin
         /** @var helper_plugin_move_rewrite $Rewriter */
         $Rewriter = plugin_load('helper', 'move_rewrite');
 
-        $miss = array();
+        $miss = [];
         if ($type == self::TYPE_PAGES) {
             $missing_fn = $this->files['missing'];
         } else {
@@ -755,7 +752,7 @@ class helper_plugin_move_plan extends Plugin
      */
     protected function addToAffectedPagesList($pages)
     {
-        if (!is_array($pages)) $pages = array($pages);
+        if (!is_array($pages)) $pages = [$pages];
 
         foreach ($pages as $page) {
             if (!isset($this->tmpstore['affpg'][$page])) {
@@ -784,7 +781,7 @@ class helper_plugin_move_plan extends Plugin
             $src_ = $src;
         }
 
-        $pages = array();
+        $pages = [];
         if ($type == self::TYPE_PAGES) {
             $pages = $search->lookupKey('relation_references', $src_);
             $len = strlen($src);
@@ -839,14 +836,14 @@ class helper_plugin_move_plan extends Plugin
      */
     protected function storeDocumentLists()
     {
-        $lists = array(
+        $lists = [
             'pages' => $this->files['pagelist'],
             'media' => $this->files['medialist'],
             'ns'    => $this->files['namespaces'],
             'affpg' => $this->files['affected'],
             'miss'  => $this->files['missing'],
             'miss_media'  => $this->files['missing_media'],
-        );
+        ];
 
         foreach ($lists as $store => $file) {
             // anything to do?
@@ -872,7 +869,7 @@ class helper_plugin_move_plan extends Plugin
             }
 
             // reset the list
-            $this->tmpstore[$store] = array();
+            $this->tmpstore[$store] = [];
         }
     }
 
@@ -941,10 +938,11 @@ class helper_plugin_move_plan extends Plugin
 
         $alen = substr_count($a['src'], ':');
         $blen = substr_count($b['src'], ':');
-
         if ($alen > $blen) {
             return -1;
-        } elseif ($alen < $blen) {
+        }
+
+        if ($alen < $blen) {
             return 1;
         }
         return 0;

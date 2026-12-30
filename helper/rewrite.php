@@ -68,15 +68,15 @@ class helper_plugin_move_rewrite extends Plugin
         */
 
         // discard missing or empty array or string
-        $meta = !empty($all_meta[self::METAKEY]) ? $all_meta[self::METAKEY] : array();
+        $meta = !empty($all_meta[self::METAKEY]) ? $all_meta[self::METAKEY] : [];
         if (!isset($meta['origin'])) {
             $meta['origin'] = '';
         }
         if (!isset($meta['pages'])) {
-            $meta['pages'] = array();
+            $meta['pages'] = [];
         }
         if (!isset($meta['media'])) {
-            $meta['media'] = array();
+            $meta['media'] = [];
         }
 
         return $meta;
@@ -89,7 +89,7 @@ class helper_plugin_move_rewrite extends Plugin
      */
     public function unsetMoveMeta($id)
     {
-        p_set_metadata($id, array(self::METAKEY => array()), false, true);
+        p_set_metadata($id, [self::METAKEY => []], false, true);
     }
 
     /**
@@ -103,7 +103,7 @@ class helper_plugin_move_rewrite extends Plugin
      */
     public function setMoveMeta($id, $src, $dst, $type)
     {
-        $this->setMoveMetas($id, array($src => $dst), $type);
+        $this->setMoveMetas($id, [$src => $dst], $type);
     }
 
     /**
@@ -125,10 +125,10 @@ class helper_plugin_move_rewrite extends Plugin
 
         $meta = $this->getMoveMeta($id);
         foreach ($moves as $src => $dst) {
-            $meta[$type][] = array($src, $dst);
+            $meta[$type][] = [$src, $dst];
         }
 
-        p_set_metadata($id, array(self::METAKEY => $meta), false, true);
+        p_set_metadata($id, [self::METAKEY => $meta], false, true);
     }
 
     /**
@@ -147,7 +147,7 @@ class helper_plugin_move_rewrite extends Plugin
         }
         $meta['origin'] = $id;
 
-        p_set_metadata($id, array(self::METAKEY => $meta), false, true);
+        p_set_metadata($id, [self::METAKEY => $meta], false, true);
     }
 
     /**
@@ -192,14 +192,13 @@ class helper_plugin_move_rewrite extends Plugin
         $lockfile = $conf['lockdir'] . '/' . self::LOCKFILENAME;
         if (!file_exists($lockfile)) {
             throw new Exception("removeLock failed: lockfile missing");
+        }
+        $stack = intval(file_get_contents($lockfile));
+        if ($stack <= 1) {
+            unlink($lockfile);
         } else {
-            $stack = intval(file_get_contents($lockfile));
-            if ($stack <= 1) {
-                unlink($lockfile);
-            } else {
-                --$stack;
-                io_savefile($lockfile, strval($stack));
-            }
+            --$stack;
+            io_savefile($lockfile, strval($stack));
         }
     }
 
@@ -231,19 +230,19 @@ class helper_plugin_move_rewrite extends Plugin
         global $conf;
         $meta = $this->getMoveMeta($id);
 
-        $handlers = array();
+        $handlers = [];
         $pages    = $meta['pages'];
         $media    = $meta['media'];
         $origin   = $meta['origin'];
         if ($origin == '') $origin = $id;
 
-        $data = array(
+        $data = [
             'id'          => $id,
             'origin'      => &$origin,
             'pages'       => &$pages,
             'media_moves' => &$media,
             'handlers'    => &$handlers
-        );
+        ];
 
         /*
          * PLUGIN_MOVE_HANDLERS REGISTER event:
