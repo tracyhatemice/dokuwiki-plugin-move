@@ -15,7 +15,9 @@ if(!defined('DOKU_INC')) die();
  * This helps with moving files from one folder to another. It simply matches files and moves them
  * arround. No fancy rewriting happens here.
  */
-class helper_plugin_move_file extends DokuWiki_Plugin {
+use dokuwiki\Extension\Plugin;
+
+class helper_plugin_move_file extends Plugin {
 
     /**
      * Move the meta files of a page
@@ -124,29 +126,32 @@ class helper_plugin_move_file extends DokuWiki_Plugin {
         if($src_ns != '') $old_path .= '/' . utf8_encodeFN(str_replace(':', '/', $src_ns));
         $new_path = $dir;
         if($dst_ns != '') $new_path .= '/' . utf8_encodeFN(str_replace(':', '/', $dst_ns));
-        $regex = '/^' . preg_quote(utf8_encodeFN($src_name)) . '(' . $extregex . ')$/u';
+        $regex = '/^' . preg_quote(utf8_encodeFN($src_name), '/') . '(' . $extregex . ')$/u';
 
         if(!is_dir($old_path)) return true; // no media files found
 
         $dh = @opendir($old_path);
         if($dh) {
-            while(($file = readdir($dh)) !== false) {
-                if($file == '.' || $file == '..') continue;
-                $match = array();
-                if(is_file($old_path . '/' . $file) && preg_match($regex, $file, $match)) {
-                    if(!is_dir($new_path)) {
-                        if(!io_mkdir_p($new_path)) {
-                            msg('Creating directory ' . hsc($new_path) . ' failed.', -1);
+            try {
+                while(($file = readdir($dh)) !== false) {
+                    if($file == '.' || $file == '..') continue;
+                    $match = array();
+                    if(is_file($old_path . '/' . $file) && preg_match($regex, $file, $match)) {
+                        if(!is_dir($new_path)) {
+                            if(!io_mkdir_p($new_path)) {
+                                msg('Creating directory ' . hsc($new_path) . ' failed.', -1);
+                                return false;
+                            }
+                        }
+                        if(!io_rename($old_path . '/' . $file, $new_path . '/' . utf8_encodeFN($dst_name . $match[1]))) {
+                            msg('Moving ' . hsc($old_path . '/' . $file) . ' to ' . hsc($new_path . '/' . utf8_encodeFN($dst_name . $match[1])) . ' failed.', -1);
                             return false;
                         }
                     }
-                    if(!io_rename($old_path . '/' . $file, $new_path . '/' . utf8_encodeFN($dst_name . $match[1]))) {
-                        msg('Moving ' . hsc($old_path . '/' . $file) . ' to ' . hsc($new_path . '/' . utf8_encodeFN($dst_name . $match[1])) . ' failed.', -1);
-                        return false;
-                    }
                 }
+            } finally {
+                closedir($dh);
             }
-            closedir($dh);
         } else {
             msg('Directory ' . hsc($old_path) . ' couldn\'t be opened.', -1);
             return false;

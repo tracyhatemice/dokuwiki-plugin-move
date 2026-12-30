@@ -10,6 +10,8 @@
 
 use dokuwiki\Extension\Event;
 use dokuwiki\Extension\Plugin;
+use dokuwiki\Parsing\Handler;
+use dokuwiki\Parsing\ModeRegistry;
 use dokuwiki\Parsing\Parser;
 
 
@@ -153,7 +155,7 @@ class helper_plugin_move_rewrite extends Plugin {
     public static function addLock() {
         global $PLUGIN_MOVE_WORKING;
         global $conf;
-        $PLUGIN_MOVE_WORKING = $PLUGIN_MOVE_WORKING ? $PLUGIN_MOVE_WORKING + 1 : 1;
+        $PLUGIN_MOVE_WORKING = !empty($PLUGIN_MOVE_WORKING) ? $PLUGIN_MOVE_WORKING + 1 : 1;
         $lockfile = $conf['lockdir'] . '/' . self::LOCKFILENAME;
         if (!file_exists($lockfile)) {
             io_savefile($lockfile, "1\n");
@@ -170,13 +172,13 @@ class helper_plugin_move_rewrite extends Plugin {
     public static function removeLock() {
         global $PLUGIN_MOVE_WORKING;
         global $conf;
-        $PLUGIN_MOVE_WORKING = $PLUGIN_MOVE_WORKING ? $PLUGIN_MOVE_WORKING - 1 : 0;
+        $PLUGIN_MOVE_WORKING = !empty($PLUGIN_MOVE_WORKING) ? $PLUGIN_MOVE_WORKING - 1 : 0;
         $lockfile = $conf['lockdir'] . '/' .self::LOCKFILENAME;
         if (!file_exists($lockfile)) {
             throw new Exception("removeLock failed: lockfile missing");
         } else {
             $stack = intval(file_get_contents($lockfile));
-            if($stack === 1) {
+            if ($stack <= 1) {
                 unlink($lockfile);
             } else {
                 --$stack;
@@ -240,14 +242,14 @@ class helper_plugin_move_rewrite extends Plugin {
 
 
         // Create the parser
-        if (class_exists(dokuwiki\Parsing\ModeRegistry::class)) {
+        if (class_exists(ModeRegistry::class)) {
             // starting with Mort the modes live in ModeRegistry instead of $PARSER_MODES
-            $registry = new dokuwiki\Parsing\ModeRegistry($conf['syntax']);
+            $registry = new ModeRegistry($conf['syntax'] ?? 'dw');
             // must run before the first addMode()
             $modes = $registry->getModes();
-            $Parser = new Parser(new Doku_Handler($registry), $registry);
+            $Parser = new Parser(new Handler($registry), $registry);
         } else {
-            $Parser = new Parser(new Doku_Handler());
+            $Parser = new Parser(new Handler());
             // p_get_parsermodes() populates the global $PARSER_MODES as a side effect
             $modes = p_get_parsermodes();
         }
@@ -255,10 +257,9 @@ class helper_plugin_move_rewrite extends Plugin {
         $Handler = new helper_plugin_move_handler();
         $Handler->init($id, $origin, $pages, $media, $handlers);
 
-        // Use reflectiion to actually use our own handler (see docs at MoveHandler)
+        // Use reflection to inject our custom handler (setAccessible() is a no-op since PHP 8.1 and deprecated in 8.5)
         $reflectParser = new ReflectionClass(Parser::class);
         $handlerProperty = $reflectParser->getProperty('handler');
-        $handlerProperty->setAccessible(true);
         $handlerProperty->setValue($Parser, $Handler);
 
 

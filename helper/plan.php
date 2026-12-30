@@ -25,7 +25,11 @@ if(!defined('DOKU_INC')) die();
  *
  *   document - refers to either a page or a media file here
  */
-class helper_plugin_move_plan extends DokuWiki_Plugin {
+use dokuwiki\Extension\Plugin;
+use dokuwiki\Search\Collection\PageMetaCollection;
+use dokuwiki\Search\MetadataSearch;
+
+class helper_plugin_move_plan extends Plugin {
     /** Number of operations per step  */
     const OPS_PER_RUN = 10;
 
@@ -120,8 +124,10 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
         // merge whatever options are saved currently
         $file = $this->files['opts'];
         if(file_exists($file)) {
-            $options       = unserialize(io_readFile($file, false));
-            $this->options = array_merge($this->options, $options);
+            $options = @unserialize(io_readFile($file, false), ['allowed_classes' => false]);
+            if(is_array($options)) {
+                $this->options = array_merge($this->options, $options);
+            }
         }
     }
 
@@ -422,7 +428,9 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
         if(@file_exists($this->files['pagelist'])) {
             $pagelist = file($this->files['pagelist']);
             foreach($pagelist as $line) {
-                list($old, $new) = explode("\t", trim($line));
+                $parts = explode("\t", trim($line), 2);
+                if(count($parts) < 2) continue;
+                [$old, $new] = $parts;
 
                 $html .= '<li class="page"><div class="li">';
                 $html .= hsc($old);
@@ -434,7 +442,9 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
         if(@file_exists($this->files['medialist'])) {
             $medialist = file($this->files['medialist']);
             foreach($medialist as $line) {
-                list($old, $new) = explode("\t", trim($line));
+                $parts = explode("\t", trim($line), 2);
+                if(count($parts) < 2) continue;
+                [$old, $new] = $parts;
 
                 $html .= '<li class="media"><div class="li">';
                 $html .= hsc($old);
@@ -479,6 +489,7 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
         }
 
         $doclist = fopen($file, 'a+');
+        $return_items_run = $this->options[$items_run_counter];
 
         for($i = 0; $i < helper_plugin_move_plan::OPS_PER_RUN; $i++) {
             $log = "";
@@ -486,7 +497,15 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
             if($line === false) {
                 break;
             }
-            list($src, $dst) = explode("\t", trim($line));
+            $parts = explode("\t", trim($line), 2);
+            if(count($parts) < 2) {
+                ftruncate($doclist, ftell($doclist));
+                $this->options[$items_run_counter] = max(0, $this->options[$items_run_counter] - 1);
+                $return_items_run = $this->options[$items_run_counter];
+                $this->saveOptions();
+                continue;
+            }
+            [$src, $dst] = $parts;
 
             // should this item be skipped?
             if($skip === true) {
@@ -585,7 +604,9 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
         foreach($missing as $line) {
             $line = trim($line);
             if($line == '') continue;
-            list($src, $dst) = explode("\t", $line);
+            $parts = explode("\t", $line, 2);
+            if(count($parts) < 2) continue;
+            [$src, $dst] = $parts;
             $miss[$src] = $dst;
         }
 
@@ -626,7 +647,9 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
             // There is an empty line at the end of the list.
             if ($line === '') continue;
 
-            list($src, $dst) = explode("\t", trim($line));
+            $parts = explode("\t", trim($line), 2);
+            if (count($parts) < 2) continue;
+            [$src, $dst] = $parts;
             $FileMover->moveNamespaceSubscription($src, $dst);
         }
 
@@ -726,7 +749,7 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
      * @param int    $type
      */
     protected function findAffectedPages($src, $dst, $class, $type) {
-        $idx = idx_get_indexer();
+        $search = new MetadataSearch();
 
         if($class == self::CLASS_NS) {
             $src_ = "$src:*"; // use wildcard lookup for namespaces
@@ -736,7 +759,7 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
 
         $pages = array();
         if($type == self::TYPE_PAGES) {
-            $pages = $idx->lookupKey('relation_references', $src_);
+            $pages = $search->lookupKey('relation_references', $src_);
             $len = strlen($src);
             foreach($pages as &$page) {
                 if (substr($page, 0, $len + 1) === "$src:") {
@@ -745,7 +768,7 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
             }
             unset($page);
         } else if($type == self::TYPE_MEDIA) {
-            $pages = $idx->lookupKey('relation_media', $src_);
+            $pages = $search->lookupKey('relation_media', $src_);
         }
 
         $this->addToAffectedPagesList($pages);
@@ -759,23 +782,12 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
      * @param int    $type either self::TYPE_PAGES or self::TYPE_MEDIA
      */
     protected function findMissingDocuments($src, $dst, $type = self::TYPE_PAGES) {
-        global $conf;
-
-        // FIXME this duplicates Doku_Indexer::getIndex()
-        if ($type == self::TYPE_PAGES) {
-            $fn = $conf['indexdir'] . '/relation_references_w.idx';
-        } else {
-            $fn = $conf['indexdir'] . '/relation_media_w.idx';
-        }
-        if (!@file_exists($fn)){
-            $referenceidx = array();
-        } else {
-            $referenceidx = file($fn, FILE_IGNORE_NEW_LINES);
-        }
+        $key = ($type == self::TYPE_PAGES) ? 'relation_references' : 'relation_media';
+        $tokenIndex = (new PageMetaCollection($key))->getTokenIndex();
 
         $len = strlen($src);
-        foreach($referenceidx as $idx => $page) {
-            if(substr($page, 0, $len) != "$src") continue;
+        foreach($tokenIndex as $page) {
+            if(substr($page, 0, $len) !== $src) continue;
 
             // remember missing pages
             if ($type == self::TYPE_PAGES) {
@@ -931,7 +943,8 @@ class helper_plugin_move_plan extends DokuWiki_Plugin {
             $msg = '';
         } else {
             $ok  = 'failed';
-            $msg = $MSG[count($MSG) - 1]['msg']; // get detail from message array
+            $lastMsg = (!empty($MSG) && is_array($MSG)) ? end($MSG) : null;
+            $msg = (is_array($lastMsg) && isset($lastMsg['msg'])) ? (string)$lastMsg['msg'] : '';
         }
 
         $log = "$now\t$date\t$type\t$from\t$to\t$ok\t$msg\n";

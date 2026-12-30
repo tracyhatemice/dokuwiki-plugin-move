@@ -10,7 +10,16 @@
 // must be run within Dokuwiki
 if(!defined('DOKU_INC')) die();
 
-class helper_plugin_move_op extends DokuWiki_Plugin {
+use dokuwiki\Extension\Event;
+use dokuwiki\Extension\Plugin;
+use dokuwiki\Search\Collection\PageMetaCollection;
+use dokuwiki\Search\Exception\SearchException;
+use dokuwiki\Search\Index\MemoryIndex;
+use dokuwiki\Search\Index\TupleOps;
+use dokuwiki\Search\Indexer;
+use dokuwiki\Search\MetadataSearch;
+
+class helper_plugin_move_op extends Plugin {
 
     /**
      * @var string symbol to make move operations easily recognizable in change log
@@ -125,107 +134,109 @@ class helper_plugin_move_op extends DokuWiki_Plugin {
     public function movePage($src, $dst) {
         if(!$this->checkPage($src, $dst)) return false;
 
-        // lock rewrites
+        // lock rewrites (always released in finally)
         helper_plugin_move_rewrite::addLock();
+        try {
+            /** @var helper_plugin_move_rewrite $Rewriter */
+            $Rewriter = plugin_load('helper', 'move_rewrite');
 
-        /** @var helper_plugin_move_rewrite $Rewriter */
-        $Rewriter = plugin_load('helper', 'move_rewrite');
+            // remember what this page was called before the move in meta data
+            $Rewriter->setSelfMoveMeta($src);
 
-        // remember what this page was called before the move in meta data
-        $Rewriter->setSelfMoveMeta($src);
+            // MetadataSearch::backlinks() is not used here, as it does hidden page and ACL checks
+            // but we really need all pages referencing $src
+            $affected_pages = (new MetadataSearch())->lookupKey('relation_references', $src);
+            $affected_pages[] = $dst; // the current page is always affected, because all relative links may have changed
+            $affected_pages = array_unique($affected_pages);
 
-        // ft_backlinks() is not used here, as it does a hidden page and acl check but we really need all pages
-        $affected_pages = idx_get_indexer()->lookupKey('relation_references', $src);
-        $affected_pages[] = $dst; // the current page is always affected, because all relative links may have changed
-        $affected_pages = array_unique($affected_pages);
+            $src_ns   = getNS($src);
+            $src_name = noNS($src);
+            $dst_ns   = getNS($dst);
+            $dst_name = noNS($dst);
 
-        $src_ns   = getNS($src);
-        $src_name = noNS($src);
-        $dst_ns   = getNS($dst);
-        $dst_name = noNS($dst);
+            // pass this info on to other plugins
+            $eventdata = array(
+                // this is for compatibility to old plugin
+                'opts'           => array(
+                    'ns'      => $src_ns,
+                    'name'    => $src_name,
+                    'newns'   => $dst_ns,
+                    'newname' => $dst_name,
+                ),
+                'affected_pages' => &$affected_pages,
+                'src_id'         => $src,
+                'dst_id'         => $dst,
+            );
 
-        // pass this info on to other plugins
-        $eventdata = array(
-            // this is for compatibility to old plugin
-            'opts'           => array(
-                'ns'      => $src_ns,
-                'name'    => $src_name,
-                'newns'   => $dst_ns,
-                'newname' => $dst_name,
-            ),
-            'affected_pages' => &$affected_pages,
-            'src_id'         => $src,
-            'dst_id'         => $dst,
-        );
+            // give plugins the option to add their own meta files to the list of files that need to be moved
+            // to the oldfiles/newfiles array or to adjust their own metadata, database, ...
+            // and to add other pages to the affected pages
+            $event = new Event('PLUGIN_MOVE_PAGE_RENAME', $eventdata);
+            if($event->advise_before()) {
+                lock($src);
+                try {
+                    /** @var helper_plugin_move_file $FileMover */
+                    $FileMover = plugin_load('helper', 'move_file');
 
-        // give plugins the option to add their own meta files to the list of files that need to be moved
-        // to the oldfiles/newfiles array or to adjust their own metadata, database, ...
-        // and to add other pages to the affected pages
-        $event = new Doku_Event('PLUGIN_MOVE_PAGE_RENAME', $eventdata);
-        if($event->advise_before()) {
-            lock($src);
+                    // Move the Subscriptions & Indexes
+                    if(($idx_msg = $this->renameIndexedPage($src, $dst)) !== true
+                        || ($idx_msg = $this->renameMetaValue('relation_references', $src, $dst)) !== true
+                    ) {
+                        msg(sprintf($this->getLang('indexerror'), $idx_msg), -1);
+                        return false;
+                    }
+                    if(!$FileMover->movePageMeta($src_ns, $src_name, $dst_ns, $dst_name)) {
+                        msg(sprintf($this->getLang('metamoveerror'), $src), -1);
+                        return false;
+                    }
 
-            /** @var helper_plugin_move_file $FileMover */
-            $FileMover = plugin_load('helper', 'move_file');
+                    // prepare the summary for the changelog entry
+                    if($src_ns == $dst_ns) {
+                        $lang_key = 'renamed';
+                    } elseif($src_name == $dst_name) {
+                        $lang_key = 'moved';
+                    } else {
+                        $lang_key = 'move_rename';
+                    }
+                    $summary = $this->symbol . ' ' . sprintf($this->getLang($lang_key), $src, $dst);
 
-            // Move the Subscriptions & Indexes (new feature since Spring 2013 release)
-            $Indexer = idx_get_indexer();
-            if(($idx_msg = $Indexer->renamePage($src, $dst)) !== true
-                || ($idx_msg = $Indexer->renameMetaValue('relation_references', $src, $dst)) !== true
-            ) {
-                msg(sprintf($this->getLang('indexerror'), $idx_msg), -1);
-                return false;
+                    // Wait a second when the page has just been rewritten
+                    $oldRev = filemtime(wikiFN($src));
+                    if($oldRev == time()) sleep(1);
+
+                    // Save the updated document in its new location
+                    $text = rawWiki($src);
+                    saveWikiText($dst, $text, $summary);
+
+                    // Delete the original file
+                    if(@file_exists(wikiFN($dst))) {
+                        saveWikiText($src, '', $summary);
+                    }
+
+                    // Move the old revisions
+                    if(!$FileMover->movePageAttic($src_ns, $src_name, $dst_ns, $dst_name)) {
+                        // it's too late to stop the move, so just display a message.
+                        msg(sprintf($this->getLang('atticmoveerror'), $src), -1);
+                    }
+
+                    // Add meta data to all affected pages, so links get updated later
+                    foreach($affected_pages as $id) {
+                        $Rewriter->setMoveMeta($id, $src, $dst, 'pages');
+                    }
+                } finally {
+                    unlock($src);
+                }
             }
-            if(!$FileMover->movePageMeta($src_ns, $src_name, $dst_ns, $dst_name)) {
-                msg(sprintf($this->getLang('metamoveerror'), $src), -1);
-                return false;
-            }
+            $event->advise_after();
 
-            // prepare the summary for the changelog entry
-            if($src_ns == $dst_ns) {
-                $lang_key = 'renamed';
-            } elseif($src_name == $dst_name) {
-                $lang_key = 'moved';
-            } else {
-                $lang_key = 'move_rename';
-            }
-            $summary = $this->symbol . ' ' . sprintf($this->getLang($lang_key), $src, $dst);
+            // store this for later use
+            $this->affectedPages = $affected_pages;
 
-            // Wait a second when the page has just been rewritten
-            $oldRev = filemtime(wikiFN($src));
-            if($oldRev == time()) sleep(1);
-
-            // Save the updated document in its new location
-            $text = rawWiki($src);
-            saveWikiText($dst, $text, $summary);
-
-            // Delete the orginal file
-            if(@file_exists(wikiFN($dst))) {
-                saveWikiText($src, '', $summary);
-            }
-
-            // Move the old revisions
-            if(!$FileMover->movePageAttic($src_ns, $src_name, $dst_ns, $dst_name)) {
-                // it's too late to stop the move, so just display a message.
-                msg(sprintf($this->getLang('atticmoveerror'), $src ), -1);
-            }
-
-            // Add meta data to all affected pages, so links get updated later
-            foreach($affected_pages as $id) {
-                $Rewriter->setMoveMeta($id, $src, $dst, 'pages');
-            }
-
-            unlock($src);
+            return true;
+        } finally {
+            // always unlock rewrites
+            helper_plugin_move_rewrite::removeLock();
         }
-        $event->advise_after();
-
-        // store this for later use
-        $this->affectedPages = $affected_pages;
-
-        // unlock rewrites
-        helper_plugin_move_rewrite::removeLock();
-
-        return true;
     }
 
     /**
@@ -239,7 +250,7 @@ class helper_plugin_move_op extends DokuWiki_Plugin {
         if(!$this->checkMedia($src, $dst)) return false;
 
         // get all pages using this media
-        $affected_pages = idx_get_indexer()->lookupKey('relation_media', $src);
+        $affected_pages = (new MetadataSearch())->lookupKey('relation_media', $src);
 
         $src_ns   = getNS($src);
         $src_name = noNS($src);
@@ -263,16 +274,15 @@ class helper_plugin_move_op extends DokuWiki_Plugin {
         // give plugins the option to add their own meta files to the list of files that need to be moved
         // to the oldfiles/newfiles array or to adjust their own metadata, database, ...
         // and to add other pages to the affected pages
-        $event = new Doku_Event('PLUGIN_MOVE_MEDIA_RENAME', $eventdata);
+        $event = new Event('PLUGIN_MOVE_MEDIA_RENAME', $eventdata);
         if($event->advise_before()) {
             /** @var helper_plugin_move_file $FileMover */
             $FileMover = plugin_load('helper', 'move_file');
             /** @var helper_plugin_move_rewrite $Rewriter */
             $Rewriter = plugin_load('helper', 'move_rewrite');
 
-            // Move the Subscriptions & Indexes (new feature since Spring 2013 release)
-            $Indexer = idx_get_indexer();
-            if(($idx_msg = $Indexer->renameMetaValue('relation_media', $src, $dst)) !== true) {
+            // Move the Subscriptions & Indexes
+            if(($idx_msg = $this->renameMetaValue('relation_media', $src, $dst)) !== true) {
                 msg(sprintf($this->getLang('indexerror'), $idx_msg), -1);
                 return false;
             }
@@ -310,6 +320,94 @@ class helper_plugin_move_op extends DokuWiki_Plugin {
         $this->affectedPages = $affected_pages;
 
         return true;
+    }
+
+    /**
+     * Rename a page in DokuWiki's modern search index.
+     *
+     * @param string $oldpage
+     * @param string $newpage
+     * @return bool|string true on success, error string on failure
+     */
+    protected function renameIndexedPage(string $oldpage, string $newpage): bool|string
+    {
+        try {
+            $result = (new Indexer())->renamePage($oldpage, $newpage);
+            if ($result === false && $oldpage !== $newpage) {
+                return 'page is not in index';
+            }
+            return $result;
+        } catch (SearchException $e) {
+            return $e->getMessage();
+        }
+    }
+
+    /**
+     * Rename or merge a metadata value in a PageMetaCollection index.
+     *
+     * @param string $key metadata collection key (e.g. 'relation_references', 'relation_media')
+     * @param string $oldvalue old token value
+     * @param string $newvalue new token value
+     * @return bool|string true on success, error string on failure
+     */
+    protected function renameMetaValue(string $key, string $oldvalue, string $newvalue): bool|string
+    {
+        if ($oldvalue === $newvalue) {
+            return true;
+        }
+        try {
+            $collection = new PageMetaCollection($key);
+            $collection->lock();
+            try {
+                $tokenIndex = $collection->getTokenIndex();
+                $matches = $tokenIndex->search('/^' . preg_quote($oldvalue, '/') . '$/');
+                if ($matches === []) {
+                    return true;
+                }
+                $oldid = array_key_first($matches);
+
+                $newMatches = $tokenIndex->search('/^' . preg_quote($newvalue, '/') . '$/');
+                if ($newMatches !== []) {
+                    $newid = array_key_first($newMatches);
+                    $freqIndex = $collection->getFrequencyIndex();
+                    $reverseIndex = $collection->getReverseIndex();
+                    $oldFreqLine = $freqIndex->retrieveRow($oldid);
+
+                    if ($oldFreqLine !== '') {
+                        $newFreqLine = $freqIndex->retrieveRow($newid);
+                        foreach (TupleOps::parseTuples($oldFreqLine) as $entityId => $count) {
+                            $newFreqLine = TupleOps::updateTuple($newFreqLine, $entityId, $count);
+
+                            $reverseRow = $reverseIndex->retrieveRow((int)$entityId);
+                            $keyline = explode(':', $reverseRow);
+                            $keyline = array_diff($keyline, [(string)$oldid]);
+                            if (!in_array((string)$newid, $keyline, true)) {
+                                $keyline[] = (string)$newid;
+                            }
+                            $reverseIndex->changeRow(
+                                (int)$entityId,
+                                implode(':', array_filter($keyline, static fn($v) => $v !== ''))
+                            );
+                        }
+                        $freqIndex->changeRow($oldid, '');
+                        $freqIndex->changeRow($newid, $newFreqLine);
+                        if ($freqIndex instanceof MemoryIndex) {
+                            $freqIndex->save();
+                        }
+                    }
+                } else {
+                    $tokenIndex->changeRow($oldid, $newvalue);
+                    if ($tokenIndex instanceof MemoryIndex) {
+                        $tokenIndex->save();
+                    }
+                }
+            } finally {
+                $collection->unlock();
+            }
+            return true;
+        } catch (SearchException $e) {
+            return $e->getMessage();
+        }
     }
 
     /**

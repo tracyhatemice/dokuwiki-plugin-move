@@ -1,12 +1,15 @@
 <?php
 
-class admin_plugin_move_tree extends DokuWiki_Admin_Plugin
+use dokuwiki\Extension\AdminPlugin;
+use dokuwiki\Form\Form;
+
+class admin_plugin_move_tree extends AdminPlugin
 {
     public const TYPE_PAGES = 1;
     public const TYPE_MEDIA = 2;
 
     /**
-     * @param $language
+     * @param string $language
      * @return bool
      */
     public function getMenuText($language)
@@ -31,7 +34,6 @@ class admin_plugin_move_tree extends DokuWiki_Admin_Plugin
     {
     }
 
-
     public function html()
     {
         global $ID;
@@ -43,20 +45,21 @@ class admin_plugin_move_tree extends DokuWiki_Admin_Plugin
         /** @var helper_plugin_move_plan $plan */
         $plan = plugin_load('helper', 'move_plan');
         if ($plan->isCommited()) {
-            echo '<div class="error">' . $this->getLang('moveinprogress') . '</div>';
+            echo '<div class="error">' . hsc($this->getLang('moveinprogress')) . '</div>';
         } else {
-            echo '<noscript><div class="error">' . $this->getLang('noscript') . '</div></noscript>';
+            echo '<noscript><div class="error">' . hsc($this->getLang('noscript')) . '</div></noscript>';
 
             echo '<ul class="tabs">';
             foreach ([1, 0] as $set) {
                 echo '<li>';
                 if ($set == $dual) {
                     echo '<strong>';
-                    echo $this->getLang('dual' . $set);
+                    echo hsc($this->getLang('dual' . $set));
                     echo '</strong>';
                 } else {
-                    echo '<a href="' . wl($ID, ['do' => 'admin', 'page' => 'move_tree', 'dual' => $set]) . '">';
-                    echo $this->getLang('dual' . $set);
+                    $tabUrl = wl((string)$ID, ['do' => 'admin', 'page' => 'move_tree', 'dual' => $set], false, '&');
+                    echo '<a href="' . hsc($tabUrl) . '">';
+                    echo hsc($this->getLang('dual' . $set));
                     echo '</a>';
                 }
                 echo '</li>';
@@ -73,17 +76,20 @@ class admin_plugin_move_tree extends DokuWiki_Admin_Plugin
             }
             echo '</div>';
 
-
-            $form = new dokuwiki\Form\Form(['method' => 'post']);
+            $form = new Form(['action' => wl((string)$ID, '', false, '&'), 'method' => 'post']);
             $form->setHiddenField('page', 'move_main');
 
             $cb = $form->addCheckbox('autoskip', $this->getLang('autoskip'));
-            if ($this->getConf('autoskip')) $cb->attr('checked', 'checked');
+            if ($this->getConf('autoskip')) {
+                $cb->attr('checked', 'checked');
+            }
 
             $cb = $form->addCheckbox('autorewrite', $this->getLang('autorewrite'));
-            if ($this->getConf('autorewrite')) $cb->attr('checked', 'checked');
+            if ($this->getConf('autorewrite')) {
+                $cb->attr('checked', 'checked');
+            }
 
-            $form->addButton('submit', $this->getLang('btn_start'));
+            $form->addButton('do[admin]', $this->getLang('btn_start'))->attr('type', 'submit');
             echo $form->toHTML();
             echo '</div>';
         }
@@ -95,16 +101,18 @@ class admin_plugin_move_tree extends DokuWiki_Admin_Plugin
      * @param string $classes The classes to apply to the root
      * @return void
      */
-    protected function printTreeRoot($classes) {
+    protected function printTreeRoot($classes)
+    {
+        $escapedClasses = hsc($classes);
         echo '<ul>';
-        echo '<li class="'.$classes.' move-ns open tree-root" data-id="" data-orig="" >';
+        echo '<li class="' . $escapedClasses . ' move-ns open tree-root" data-id="" data-orig="" >';
         echo '<div class="li">';
         echo '<i class="icon">';
         echo inlineSVG(DOKU_PLUGIN . 'move/images/folder-home.svg');
         echo '</i>';
         echo '<span>:</span>';
         echo '</div>';
-        echo '<ul class="'.$classes.' move-ns open" data-id="" data-orig=""></ul>';
+        echo '<ul class="' . $escapedClasses . ' move-ns open" data-id="" data-orig=""></ul>';
         echo '</li>';
         echo '</ul>';
     }
@@ -121,20 +129,19 @@ class admin_plugin_move_tree extends DokuWiki_Admin_Plugin
     {
         global $conf;
 
-        $opendir = utf8_encodeFN(str_replace(':', '/', $open));
         $basedir = utf8_encodeFN(str_replace(':', '/', $base));
 
-        $opts = array(
+        $opts = [
             'pagesonly' => ($type == self::TYPE_PAGES),
             'listdirs' => true,
             'listfiles' => true,
             'sneakyacl' => $conf['sneaky_index'],
             'showmsg' => false,
             'depth' => 1,
-            'showhidden' => true
-        );
+            'showhidden' => true,
+        ];
 
-        $data = array();
+        $data = [];
         if ($type == self::TYPE_PAGES) {
             search($data, $conf['datadir'], 'search_universal', $opts, $basedir);
         } elseif ($type == self::TYPE_MEDIA) {

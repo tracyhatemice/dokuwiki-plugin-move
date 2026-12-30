@@ -218,7 +218,7 @@ class PluginMoveTree {
             }
 
             // check if item with same ID and type already exists
-            let dupSelector = `li[data-id="${newID}"]`;
+            let dupSelector = `li[data-id="${CSS.escape(newID)}"]`;
             if (this.isItemMedia(src)) {
                 dupSelector += '.move-media';
             } else {
@@ -270,7 +270,7 @@ class PluginMoveTree {
 
         for (let i = 0; i < namespaces.length; i++) {
             const ns = namespaces.slice(0, i + 1).join(':');
-            const li = this.#mainElement.querySelectorAll(`li[data-orig="${ns}"].move-ns`);
+            const li = this.#mainElement.querySelectorAll(`li[data-orig="${CSS.escape(ns)}"].move-ns`);
             if (!li.length) return;
 
             // we might have multiple namespaces with the same ID (media and pages)
@@ -311,7 +311,7 @@ class PluginMoveTree {
         // construct new ID and check for duplicate
         const ns = this.getNamespace(li.dataset.id);
         const newID = ns ? ns + ':' + clean : clean;
-        if (this.itemTree(li).querySelector(`li[data-id="${newID}"]`)) {
+        if (this.itemTree(li).querySelector(`li[data-id="${CSS.escape(newID)}"]`)) {
             alert(LANG.plugins.move.duplicate.replace('%s', newID));
             return;
         }
@@ -402,14 +402,14 @@ class PluginMoveTree {
      * @param {string} type
      */
     renderSubTree(namespace, data, type) {
-        const selector = `ul[data-orig="${namespace}"].move-${type}.move-ns`;
+        const selector = `ul[data-orig="${CSS.escape(namespace)}"].move-${type}.move-ns`;
         const parent = this.#mainElement.querySelector(selector);
 
         for (const item of data) {
             let li;
             // reuse namespace
             if (item.type === 'd') {
-                li = parent.querySelector(`li[data-orig="${item.id}"].move-ns`);
+                li = parent.querySelector(`li[data-orig="${CSS.escape(item.id)}"].move-ns`);
             }
             // create new item
             if (!li) {

@@ -33,12 +33,12 @@ class plugin_move_affectedPagesNS_test extends DokuWikiTest {
 
     /**
      * @covers helper_plugin_move_plan::findAffectedPages
-     * @uses Doku_Indexer
+     * @uses \dokuwiki\Search\Indexer
      */
     public function test_affectedPagesNS_Media() {
 
         saveWikiText('oldns:start', '{{oldnsimage_missing.png}}', 'setup');
-        idx_addPage('oldns:start');
+        (new \dokuwiki\Search\Indexer())->addPage('oldns:start');
 
         /** @var helper_plugin_move_plan $plan */
         $plan = plugin_load('helper','move_plan');

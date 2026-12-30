@@ -31,10 +31,11 @@ jQuery('#plugin_move__progress').each(function () {
      * Execute the next steps
      *
      * @param {bool} skip should an error be skipped?
+     * @param {string} sectok CSRF security token
      */
-    var nextStep = function(skip) {
+    var nextStep = function(skip, sectok) {
         // clear error output
-        $this.find('.output').html('');
+        $this.find('.output').empty();
 
         $this.find('.controls img').removeClass('hide');
         setButtons(false);
@@ -44,14 +45,17 @@ jQuery('#plugin_move__progress').each(function () {
             DOKU_BASE + 'lib/exe/ajax.php',
             {
                 call: 'plugin_move_progress',
-                skip: skip
+                skip: skip,
+                sectok: sectok
             },
             function (data) {
                 $progressbar.progressbar('option', 'value', data.progress);
                 $this.find('.controls img').addClass('hide');
 
                 if (data.error) {
-                    $this.find('.output').html('<p><div class="error">' + data.error + '</div></p>');
+                    $this.find('.output').empty().append(
+                        jQuery('<div class="error"></div>').text(data.error)
+                    );
                     setButtons(true);
                 } else if (data.complete) {
                     $progressbar.progressbar('option', 'value', 100);
@@ -60,7 +64,7 @@ jQuery('#plugin_move__progress').each(function () {
                     window.location.href = DOKU_BASE;
                 } else {
                     // do it again
-                    nextStep(skip);
+                    nextStep(skip, sectok);
                 }
             }
         );
@@ -77,9 +81,10 @@ jQuery('#plugin_move__progress').each(function () {
 
         // should the next error be skipped?
         var skip = e.target.form.skip.value;
+        var sectok = e.target.form.sectok ? e.target.form.sectok.value : '';
 
         // step on it
-        nextStep(skip);
+        nextStep(skip, sectok);
     });
 
 });

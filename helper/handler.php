@@ -10,6 +10,8 @@ use dokuwiki\Extension\Plugin;
 use dokuwiki\File\MediaResolver;
 use dokuwiki\File\PageResolver;
 use dokuwiki\Logger;
+use dokuwiki\MailUtils;
+use dokuwiki\Parsing\ParserMode\Media;
 use dokuwiki\plugin\move\MoveResolver;
 
 /**
@@ -320,8 +322,8 @@ class helper_plugin_move_handler extends Plugin {
         } elseif(preg_match('#^([a-z0-9\-\.+]+?)://#i', $link[0])) {
             // external link (accepts all protocols)
             $this->wikitext .= $match;
-        } elseif(preg_match('<' . PREG_PATTERN_VALID_EMAIL . '>', $link[0])) {
-            // E-Mail (pattern above is defined in inc/mail.php)
+        } elseif(preg_match('<' . MailUtils::PREG_PATTERN_VALID_EMAIL . '>', $link[0])) {
+            // E-Mail
             $this->wikitext .= $match;
         } elseif(preg_match('!^#.+!', $link[0])) {
             // local hash link
@@ -389,7 +391,7 @@ class helper_plugin_move_handler extends Plugin {
      * @return string The rewritten syntax
      */
     protected function rewrite_media($match) {
-        $p = Doku_Handler_Parse_Media($match);
+        $p = Media::parseMedia($match);
         if($p['type'] == 'internalmedia') { // else: external media
 
             $new_src = $this->resolveMoves($p['src'], 'media');
